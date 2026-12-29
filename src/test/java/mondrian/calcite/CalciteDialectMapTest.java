@@ -160,11 +160,18 @@ public class CalciteDialectMapTest {
         assertTrue(sd instanceof MysqlSqlDialect);
     }
 
-    @Test public void mariadbDriverStringMapsToMysqlDialect() {
-        // MariaDB Connector/J reports "MariaDB"; MySQL Connector/J talking
-        // to a MariaDB server reports "MySQL". Both speak MySQL SQL.
-        SqlDialect sd = CalciteDialectMap.forProductName("MariaDB");
-        assertTrue(sd instanceof MysqlSqlDialect);
+    @Test public void mariadbIsNotMappedYet() {
+        // MariaDB Connector/J reports "MariaDB". Mapping it would also
+        // switch the legacy SQL builder to the Calcite bridge dialect,
+        // which emits NULLS LAST that MariaDB rejects. Not mapped until
+        // that is handled and run against MariaDB.
+        assertNull(CalciteDialectMap.forProductNameOrNull("MariaDB"));
+    }
+
+    @Test public void postgresIsUnaffectedByTheMysqlEntry() {
+        assertSame(
+            PostgresqlSqlDialect.DEFAULT,
+            CalciteDialectMap.forProductNameOrNull("PostgreSQL"));
     }
 
     @Test public void mysqlQuotesEveryIdentifierWithBackticks() {

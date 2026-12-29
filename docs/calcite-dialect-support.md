@@ -35,12 +35,12 @@ Per-dialect status of Mondrian's Calcite SQL emitter (`-Dmondrian.backend=calcit
 - **Result-diff candidates** — `+7` result divergences surfaced during the `4.8.1.6 → strict-mode` rollout (see [`pages/decisions/calcite-fallback-stance` in the project wiki][wiki-fallback] + issue #8). Triage ticket TBD.
 - **Native ADBC setup** — `libadbc_driver_postgresql.dylib` not Homebrew-packaged; build from source via `cmake --build` against `apache/arrow-adbc`'s `apache-arrow-adbc-23` branch. Setup recipe in PR #47 commit `7ca2221`.
 
-### MySQL / MariaDB
+### MySQL
 
-- Curated in `CalciteDialectMap` as Calcite's `MysqlSqlDialect` with forced backtick quoting (saiku#1886). Before that, MySQL went through `forceQuoting()`, which emitted ANSI double quotes and `NULLS LAST`; MySQL rejected the SQL (the first member query on FoodMart failed) unless the server ran in `ANSI_QUOTES` mode.
+- Curated in `CalciteDialectMap` as Calcite's `MysqlSqlDialect` with forced backtick quoting (saiku#1886). Before that, MySQL went through `forceQuoting()`, which emitted ANSI double quotes and `NULLS LAST`; MySQL rejected the SQL (the first member query on FoodMart failed).
 - Checked by hand, not in CI: FoodMart loaded into MySQL 8.4 (Docker), the Smoke, Aggregate and Calc corpora plus 150 generated Saiku-shaped queries (191 in all) gave cell sets identical to HSQLDB.
 - Not addressed: `<View>` SQL that uses MySQL-only syntax (for example `->>`) being parsed by the Calcite planner — the first half of saiku#1886 — has not been changed or re-tested.
-- MariaDB maps to the same dialect but has not been run.
+- MariaDB (product name "MariaDB" from MariaDB Connector/J) is deliberately not mapped: the same map feeds the Calcite-backed dialect bridge used by the legacy SQL builder, which would then send `NULLS LAST` to MariaDB. Untested either way.
 
 ### Oracle, MSSQL, Snowflake, BigQuery, Databricks, ClickHouse, Trino, Redshift
 

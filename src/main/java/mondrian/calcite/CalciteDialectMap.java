@@ -232,8 +232,8 @@ public final class CalciteDialectMap {
         if (dialect == null) {
             throw new IllegalArgumentException(
                 "No hand-curated Calcite SqlDialect mapping for JDBC product '"
-                + product + "'. The hand-curated table covers HSQLDB and "
-                + "PostgreSQL; for any other product call forDataSource(ds) "
+                + product + "'. See forProductNameOrNull for the curated "
+                + "products; for any other product call forDataSource(ds) "
                 + "instead — it delegates to Calcite's SqlDialectFactoryImpl "
                 + "for auto-detection.");
         }
@@ -260,13 +260,16 @@ public final class CalciteDialectMap {
         if (p.contains("duckdb")) {
             return QUOTING_DUCKDB;
         }
-        // MySQL and MariaDB (saiku#1886). Auto-detection does find
-        // MysqlSqlDialect, but forceQuoting() then rebuilds it as a bare
-        // SqlDialect: ANSI double quotes, which MySQL rejects unless the
-        // server runs in ANSI_QUOTES mode, and none of MySQL's unparse
-        // (NULLS LAST is emitted verbatim). Keep the real dialect and its
-        // backticks, and force quoting as everywhere else.
-        if (p.contains("mysql") || p.contains("mariadb")) {
+        // MySQL (saiku#1886). Auto-detection does find MysqlSqlDialect,
+        // but forceQuoting() then rebuilt it as a bare SqlDialect: ANSI
+        // double quotes and none of MySQL's unparse (NULLS LAST, FETCH
+        // NEXT emitted verbatim), so MySQL rejected the SQL. Keep the real
+        // dialect and its backticks, and force quoting as everywhere else.
+        // Exact match on purpose: "MariaDB" (MariaDB Connector/J) is not
+        // mapped, because this map also feeds CalciteBackedDialectFactory
+        // for the legacy SQL builder, which would then emit NULLS LAST to
+        // MariaDB; that needs its own change and a run against MariaDB.
+        if (p.equals("mysql")) {
             return QUOTING_MYSQL;
         }
         // H2: Calcite's factory flattens it to AnsiSqlDialect (product
@@ -355,7 +358,7 @@ public final class CalciteDialectMap {
             }
         };
 
-    /** MySQL / MariaDB dialect with force-quoting. Keeps
+    /** MySQL dialect with force-quoting. Keeps
      *  {@link MysqlSqlDialect}'s own identifier quote (backtick) rather
      *  than the double quote the other entries use: MySQL only accepts
      *  double-quoted identifiers in ANSI_QUOTES mode. */
