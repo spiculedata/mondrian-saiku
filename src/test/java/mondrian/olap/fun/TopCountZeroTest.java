@@ -55,9 +55,34 @@ public class TopCountZeroTest extends FoodMartTestCase {
     }
 
     public void testCountFromAnExpression() {
-        // The count is only known at evaluation time.
+        // Not a literal, so the native evaluator declines it and this runs
+        // in memory; it guards that path rather than #141 itself.
         assertTopCountIsEmpty(
             "[Store].[Stores].[Store Country].Members", "3 - 3");
+    }
+
+    public void testNullCount() {
+        assertTopCountIsEmpty(
+            "[Store].[Stores].[Store Country].Members", "NULL");
+    }
+
+    public void testZeroWithoutOrderingMeasure() {
+        assertBothPathsReturnEmpty(
+            "SELECT TopCount([Store].[Stores].[Store Country].Members, 0)"
+            + " ON COLUMNS FROM [Sales]");
+    }
+
+    public void testBottomCountZero() {
+        assertBothPathsReturnEmpty(
+            "SELECT BottomCount([Store].[Stores].[Store Country].Members, 0,"
+            + " [Measures].[Unit Sales]) ON COLUMNS FROM [Sales]");
+    }
+
+    private void assertBothPathsReturnEmpty(String mdx) {
+        setNative(true);
+        assertQueryReturns(mdx, EMPTY_COLUMNS);
+        setNative(false);
+        assertQueryReturns(mdx, EMPTY_COLUMNS);
     }
 
     public void testNonZeroCountIsUnchanged() {
