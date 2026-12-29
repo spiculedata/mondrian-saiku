@@ -1,11 +1,14 @@
 package mondrian.calcite;
 
 import org.apache.calcite.sql.SqlDialect;
+import org.apache.calcite.sql.SqlIdentifier;
+import org.apache.calcite.sql.parser.SqlParserPos;
 import org.apache.calcite.sql.dialect.DuckDBSqlDialect;
 import org.apache.calcite.sql.dialect.ExasolSqlDialect;
 import org.apache.calcite.sql.dialect.HiveSqlDialect;
 import org.apache.calcite.sql.dialect.HsqldbSqlDialect;
 import org.apache.calcite.sql.dialect.LucidDbSqlDialect;
+import org.apache.calcite.sql.dialect.MysqlSqlDialect;
 import org.apache.calcite.sql.dialect.PhoenixSqlDialect;
 import org.apache.calcite.sql.dialect.PostgresqlSqlDialect;
 import org.apache.calcite.sql.dialect.PrestoSqlDialect;
@@ -148,5 +151,68 @@ public class CalciteDialectMapTest {
         when(md.getDatabaseProductName()).thenReturn("DuckDB");
         SqlDialect sd = CalciteDialectMap.forDataSource(ds);
         assertTrue(sd instanceof DuckDBSqlDialect);
+    }
+
+    // --- saiku#1886: MySQL keeps its own dialect and backtick quoting ---
+
+    @Test public void mysqlDriverStringMapsToMysqlDialect() {
+        SqlDialect sd = CalciteDialectMap.forProductName("MySQL");
+        assertTrue(sd instanceof MysqlSqlDialect);
+    }
+
+    @Test public void mariadbIsNotMappedYet() {
+        // MariaDB Connector/J reports "MariaDB". Mapping it would also
+        // switch the legacy SQL builder to the Calcite bridge dialect,
+        // which emits NULLS LAST that MariaDB rejects. Not mapped until
+        // that is handled and run against MariaDB.
+        assertNull(CalciteDialectMap.forProductNameOrNull("MariaDB"));
+    }
+
+    @Test public void postgresIsUnaffectedByTheMysqlEntry() {
+        assertSame(
+            PostgresqlSqlDialect.DEFAULT,
+            CalciteDialectMap.forProductNameOrNull("PostgreSQL"));
+    }
+
+    @Test public void mysqlQuotesEveryIdentifierWithBackticks() {
+        SqlDialect sd = CalciteDialectMap.forProductName("MySQL");
+        assertEquals("`time_by_day`", sd.quoteIdentifier("time_by_day"));
+        // Forced quoting: even a plain lowercase name is delimited, as on
+        // every other database the map serves.
+        assertEquals("`the_year`", sd.quoteIdentifier("the_year"));
+        assertEquals("`a``b`", sd.quoteIdentifier("a`b"));
+    }
+
+    @Test public void mysqlEmulatesNullOrderingInsteadOfNullsLast() {
+        // MySQL has no NULLS FIRST / NULLS LAST. The bare SqlDialect that
+        // forceQuoting() used to build emitted it anyway; MySQL's own
+        // dialect rewrites it.
+        SqlDialect sd = CalciteDialectMap.forProductName("MySQL");
+        SqlIdentifier col = new SqlIdentifier("x", SqlParserPos.ZERO);
+        assertNotNull(sd.emulateNullDirection(col, false, false));
+    }
+
+    @Test public void mysqlDataSourceRoundTripKeepsMysqlDialect()
+        throws Exception
+    {
+        DataSource ds = mock(DataSource.class);
+        Connection conn = mock(Connection.class);
+        DatabaseMetaData md = mock(DatabaseMetaData.class);
+        when(ds.getConnection()).thenReturn(conn);
+        when(conn.getMetaData()).thenReturn(md);
+        when(md.getDatabaseProductName()).thenReturn("MySQL");
+        SqlDialect sd = CalciteDialectMap.forDataSource(ds);
+        assertTrue(sd instanceof MysqlSqlDialect);
+        assertEquals("`store`", sd.quoteIdentifier("store"));
+    }
+
+    @Test public void mysqlJdbcSchemaFactoryKeepsMysqlDialect()
+        throws Exception
+    {
+        DatabaseMetaData md = mock(DatabaseMetaData.class);
+        when(md.getDatabaseProductName()).thenReturn("MySQL");
+        SqlDialect sd = CalciteDialectMap.AS_SQL_DIALECT_FACTORY.create(md);
+        assertTrue(sd instanceof MysqlSqlDialect);
+        assertEquals("`store`", sd.quoteIdentifier("store"));
     }
 }

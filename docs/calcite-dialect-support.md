@@ -18,7 +18,7 @@ Per-dialect status of Mondrian's Calcite SQL emitter (`-Dmondrian.backend=calcit
 | **HSQLDB** | ✅ Fully supported | n/a (no ADBC driver) | `cross-backend-equivalence.yml` HSQLDB harness, 41 queries |
 | **DuckDB** | ✅ Fully supported | ✅ DuckDB-native `arrowExportStream` | `cross-backend-equivalence.yml` DuckDB harness, 41 queries + `#36` Phase 0 spike |
 | **PostgreSQL** | 🟡 Partial — 7 result-diff candidates outstanding (see below) | ✅ via libadbc_driver_postgresql (build-from-source, see #47) | `PostgresConnectivityTest` + `PerfBenchmarkTest` (opt-in, requires Postgres FoodMart scale=1000) |
-| **MySQL** | ⚪ Untested | ❌ no ADBC Java artifact published | — |
+| **MySQL** | 🟡 Checked locally, not in CI — MySQL 8.4, 191 FoodMart queries, cells identical to HSQLDB | ❌ no ADBC Java artifact published | Manual run against MySQL 8.4 in Docker (saiku#1886) |
 | **Oracle** | ⚪ Untested | ❌ no ADBC Java artifact published | — |
 | **MS SQL Server** | ⚪ Untested | ❌ no ADBC Java artifact published | — |
 | **Snowflake** | ⚪ Untested | ⚪ ADBC driver exists (adbc-drivers org) but unverified from Java | — |
@@ -35,7 +35,14 @@ Per-dialect status of Mondrian's Calcite SQL emitter (`-Dmondrian.backend=calcit
 - **Result-diff candidates** — `+7` result divergences surfaced during the `4.8.1.6 → strict-mode` rollout (see [`pages/decisions/calcite-fallback-stance` in the project wiki][wiki-fallback] + issue #8). Triage ticket TBD.
 - **Native ADBC setup** — `libadbc_driver_postgresql.dylib` not Homebrew-packaged; build from source via `cmake --build` against `apache/arrow-adbc`'s `apache-arrow-adbc-23` branch. Setup recipe in PR #47 commit `7ca2221`.
 
-### MySQL, Oracle, MSSQL, Snowflake, BigQuery, Databricks, ClickHouse, Trino, Redshift
+### MySQL
+
+- Curated in `CalciteDialectMap` as Calcite's `MysqlSqlDialect` with forced backtick quoting (saiku#1886). Before that, MySQL went through `forceQuoting()`, which emitted ANSI double quotes and `NULLS LAST`; MySQL rejected the SQL (the first member query on FoodMart failed).
+- Checked by hand, not in CI: FoodMart loaded into MySQL 8.4 (Docker), the Smoke, Aggregate and Calc corpora plus 150 generated Saiku-shaped queries (191 in all) gave cell sets identical to HSQLDB.
+- Not addressed: `<View>` SQL that uses MySQL-only syntax (for example `->>`) being parsed by the Calcite planner — the first half of saiku#1886 — has not been changed or re-tested.
+- MariaDB (product name "MariaDB" from MariaDB Connector/J) is deliberately not mapped: the same map feeds the Calcite-backed dialect bridge used by the legacy SQL builder, which would then send `NULLS LAST` to MariaDB. Untested either way.
+
+### Oracle, MSSQL, Snowflake, BigQuery, Databricks, ClickHouse, Trino, Redshift
 
 - **No CI coverage.** Production users should run the cross-backend equivalence harness (`mvn -Pcalcite-harness`) against their backend before enabling `-Dmondrian.backend=calcite`. Per-dialect gaps may surface and need ticket filing.
 - **Calcite-backed `Dialect` bridge** (#40 / PR #41) lets these backends use Mondrian-side dialect-aware push-down without a hand-written `mondrian.spi.Dialect` subclass — the bridge derives capability flags from Calcite's `SqlDialect`. Behavior validated for HSQLDB; assumed-correct for other backends Calcite recognises.
