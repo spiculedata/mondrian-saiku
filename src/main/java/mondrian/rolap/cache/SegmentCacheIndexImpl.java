@@ -815,9 +815,45 @@ public class SegmentCacheIndexImpl implements SegmentCacheIndex {
             // Of the columns that are being aggregated away, are all of
             // them wildcarded? If so, this segment is a match. If not, we
             // will need to combine with other segments later.
-            findRollupCandidatesAmong(coordinates, list, headers);
+            findRollupCandidatesAmong(
+                coordinates, list, loadedHeaders(headers));
         }
         return list;
+    }
+
+    /**
+     * Returns the headers whose bodies have finished loading.
+     *
+     * <p>A rollup is done by the requesting query straight away, from bodies
+     * it reads out of the cache. A segment another query is still loading
+     * has no body yet, so FastBatchingCellReader skipped the rollup without
+     * counting a failure, and so without waiting for anything; the
+     * requester asked again at once, was offered the same unfinished
+     * segment, and gave up after a few passes ("Failed to load all
+     * aggregations after 10 passes", "Query required more than 12
+     * iterations"). Its failed lookup also asked the cache manager to remove
+     * the unfinished segment, so the other query's work was thrown away as
+     * soon as it finished loading. Leaving such segments out sends the
+     * request to the next source instead -- another rollup, or SQL -- which
+     * is what a query with nothing in the cache does anyway.
+     *
+     * @param headers Headers of one dimensionality
+     * @return Headers that are not still loading
+     */
+    private List<SegmentHeader> loadedHeaders(List<SegmentHeader> headers) {
+        final List<SegmentHeader> loaded =
+            new ArrayList<SegmentHeader>(headers.size());
+        for (SegmentHeader header : headers) {
+            final HeaderInfo headerInfo = headerMap.get(header);
+            if (headerInfo == null) {
+                continue;
+            }
+            if (headerInfo.slot != null && !headerInfo.slot.isDone()) {
+                continue;
+            }
+            loaded.add(header);
+        }
+        return loaded;
     }
 
     /**
