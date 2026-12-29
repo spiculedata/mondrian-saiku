@@ -74,6 +74,15 @@ class TopBottomCountFunDef extends FunDefBase {
             new Calc[]{listCalc, integerCalc, orderCalc})
         {
             public TupleList evaluateList(Evaluator evaluator) {
+                // A count of zero (or null) is "the top nothing". Check it
+                // before handing the call to a native evaluator: the native
+                // TopCount ignores a zero count and returned every member
+                // with fact rows (#141).
+                int n = integerCalc.evaluateInteger(evaluator);
+                if (n == 0 || n == mondrian.olap.fun.FunUtil.IntegerNull) {
+                    return TupleCollections.emptyList(arity);
+                }
+
                 // Use a native evaluator, if more efficient.
                 // TODO: Figure this out at compile time.
                 SchemaReader schemaReader = evaluator.getSchemaReader();
@@ -83,11 +92,6 @@ class TopBottomCountFunDef extends FunDefBase {
                 if (nativeEvaluator != null) {
                     return
                         (TupleList) nativeEvaluator.execute(ResultStyle.LIST);
-                }
-
-                int n = integerCalc.evaluateInteger(evaluator);
-                if (n == 0 || n == mondrian.olap.fun.FunUtil.IntegerNull) {
-                    return TupleCollections.emptyList(arity);
                 }
 
                 TupleList list = listCalc.evaluateList(evaluator);
