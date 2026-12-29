@@ -25,6 +25,7 @@ import org.apache.calcite.sql.dialect.ExasolSqlDialect;
 import org.apache.calcite.sql.dialect.SparkSqlDialect;
 import org.apache.calcite.sql.dialect.PhoenixSqlDialect;
 import org.apache.calcite.sql.dialect.LucidDbSqlDialect;
+import org.apache.calcite.sql.dialect.MysqlSqlDialect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,12 +49,14 @@ import javax.sql.DataSource;
  *       Mondrian's legacy SqlQuery builder, which quotes every identifier;
  *       Postgres uses Calcite's stock {@code PostgresqlSqlDialect.DEFAULT}).
  *   <li>Calcite's built-in {@link SqlDialectFactoryImpl}, which auto-resolves
- *       MySQL, Oracle, MS SQL Server, BigQuery, Snowflake, Redshift,
- *       ClickHouse, DB2, Vertica, Hive, Spark, Derby, H2, DuckDB, and more.
- *       The auto-detected dialect is wrapped to force quoting on every
- *       identifier — case-folding databases (Oracle, HSQLDB, DB2 → UPPER;
- *       Postgres, MySQL → LOWER) would otherwise case-mangle the FoodMart
- *       fixture's lowercase table names.
+ *       Oracle, MS SQL Server, Snowflake, ClickHouse, DB2, Vertica, Derby
+ *       and more. The auto-detected dialect is rebuilt by
+ *       {@link #forceQuoting} to quote every identifier with a double
+ *       quote — case-folding databases (Oracle, DB2 → UPPER) would
+ *       otherwise case-mangle the FoodMart fixture's lowercase table names.
+ *       That rebuild keeps none of the product dialect's own unparse, which
+ *       is why MySQL (backtick quoting, no {@code NULLS LAST}) is curated
+ *       above instead (saiku#1886).
  *   <li>Truly unknown products (Calcite returns {@code AnsiSqlDialect} as its
  *       "I don't know" sentinel) → {@code null}, signalling per-datasource
  *       fallback to the legacy Mondrian SQL builder.
@@ -257,6 +260,15 @@ public final class CalciteDialectMap {
         if (p.contains("duckdb")) {
             return QUOTING_DUCKDB;
         }
+        // MySQL and MariaDB (saiku#1886). Auto-detection does find
+        // MysqlSqlDialect, but forceQuoting() then rebuilds it as a bare
+        // SqlDialect: ANSI double quotes, which MySQL rejects unless the
+        // server runs in ANSI_QUOTES mode, and none of MySQL's unparse
+        // (NULLS LAST is emitted verbatim). Keep the real dialect and its
+        // backticks, and force quoting as everywhere else.
+        if (p.contains("mysql") || p.contains("mariadb")) {
+            return QUOTING_MYSQL;
+        }
         // H2: Calcite's factory flattens it to AnsiSqlDialect (product
         // UNKNOWN), which loses the DatabaseProduct.H2 that #104's
         // PERCENTILE_CONT dialect check relies on. The demo runs on H2, so
@@ -337,6 +349,18 @@ public final class CalciteDialectMap {
             DuckDBSqlDialect.DEFAULT_CONTEXT
                 .withIdentifierQuoteString("\""))
         {
+            @Override
+            protected boolean identifierNeedsQuote(String val) {
+                return true;
+            }
+        };
+
+    /** MySQL / MariaDB dialect with force-quoting. Keeps
+     *  {@link MysqlSqlDialect}'s own identifier quote (backtick) rather
+     *  than the double quote the other entries use: MySQL only accepts
+     *  double-quoted identifiers in ANSI_QUOTES mode. */
+    private static final SqlDialect QUOTING_MYSQL =
+        new MysqlSqlDialect(MysqlSqlDialect.DEFAULT_CONTEXT) {
             @Override
             protected boolean identifierNeedsQuote(String val) {
                 return true;
