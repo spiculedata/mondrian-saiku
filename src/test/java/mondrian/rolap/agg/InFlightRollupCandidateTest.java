@@ -109,13 +109,13 @@ public class InFlightRollupCandidateTest extends FoodMartTestCase {
             });
 
         final ExecutorService executor = Executors.newSingleThreadExecutor();
+        final Future<Result> quarters = executor.submit(
+            new Callable<Result>() {
+                public Result call() {
+                    return context.executeQuery(QUARTERS_QUERY);
+                }
+            });
         try {
-            final Future<Result> quarters = executor.submit(
-                new Callable<Result>() {
-                    public Result call() {
-                        return context.executeQuery(QUARTERS_QUERY);
-                    }
-                });
             assertTrue(
                 "the quarter segment load never started",
                 quarterLoadStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS));
@@ -134,6 +134,13 @@ public class InFlightRollupCandidateTest extends FoodMartTestCase {
                     quarters.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)));
         } finally {
             releaseQuarterLoad.countDown();
+            // Let the first query finish even when an assertion failed, so
+            // it does not run on into the next test's cache flush.
+            try {
+                quarters.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+                // Already reported, or the assertions above will say why.
+            }
             executor.shutdownNow();
         }
     }

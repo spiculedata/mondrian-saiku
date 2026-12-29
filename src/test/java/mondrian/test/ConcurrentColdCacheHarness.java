@@ -1,3 +1,12 @@
+/*
+// This software is subject to the terms of the Eclipse Public License v1.0
+// Agreement, available at the following URL:
+// http://www.eclipse.org/legal/epl-v10.html.
+// You must accept the terms of that agreement to use this software.
+//
+// Copyright (C) 2026 Spicule
+// All Rights Reserved.
+*/
 package mondrian.test;
 
 import mondrian.olap.Connection;
@@ -27,6 +36,8 @@ import java.util.concurrent.*;
  * differing answers are written to {@code target/harness-failures.txt}.</p>
  */
 public class ConcurrentColdCacheHarness extends FoodMartTestCase {
+
+    private static final long ROUND_TIMEOUT_MINUTES = 10;
 
     private static final String[] MEASURES = {
         "[Measures].[Unit Sales]", "[Measures].[Store Sales]",
@@ -193,10 +204,14 @@ public class ConcurrentColdCacheHarness extends FoodMartTestCase {
                 }));
             }
             start.countDown();
-            for (Future<?> f : fs) {
-                f.get();
+            try {
+                for (Future<?> f : fs) {
+                    // A hang is one of the things this harness looks for.
+                    f.get(ROUND_TIMEOUT_MINUTES, TimeUnit.MINUTES);
+                }
+            } finally {
+                ex.shutdownNow();
             }
-            ex.shutdown();
             total += qs.size();
             System.out.println(
                 "HARNESS round " + round + " cumulative errors="
@@ -227,6 +242,9 @@ public class ConcurrentColdCacheHarness extends FoodMartTestCase {
             }
         }
         pw.close();
+        assertEquals(
+            "queries that fail even for one user (fix the generator)",
+            0, baselineErrors);
         assertEquals("queries that failed under load", 0, errors.size());
         assertEquals("answers that differ from one user's", 0, wrong.size());
     }

@@ -826,12 +826,16 @@ public class SegmentCacheIndexImpl implements SegmentCacheIndex {
      *
      * <p>A rollup is done by the requesting query straight away, from bodies
      * it reads out of the cache. A segment another query is still loading
-     * has no body yet, so the rollup would be skipped; the requester would
-     * then ask again, be offered the same unfinished segment, and give up
-     * after a few passes ("Failed to load all aggregations after 10 passes",
-     * "Query required more than 12 iterations"). Leaving such segments out
-     * sends the request to the next source instead -- another rollup, or
-     * SQL -- which is what a query with nothing in the cache does anyway.
+     * has no body yet, so FastBatchingCellReader skipped the rollup without
+     * counting a failure, and so without waiting for anything; the
+     * requester asked again at once, was offered the same unfinished
+     * segment, and gave up after a few passes ("Failed to load all
+     * aggregations after 10 passes", "Query required more than 12
+     * iterations"). Its failed lookup also asked the cache manager to remove
+     * the unfinished segment, so the other query's work was thrown away as
+     * soon as it finished loading. Leaving such segments out sends the
+     * request to the next source instead -- another rollup, or SQL -- which
+     * is what a query with nothing in the cache does anyway.
      *
      * @param headers Headers of one dimensionality
      * @return Headers that are not still loading
