@@ -3455,6 +3455,46 @@ public class AccessControlTest extends FoodMartTestCase {
 
         propSaver.reset();
     }
+
+    /**
+     * saiku#2754: for a role that cannot see the top levels, a member's depth
+     * and its level's depth must count from the same level. The XMLA tabular
+     * format compares them, and climbed past the last visible parent.
+     */
+    public void testOlap4jDepthsAgreeWhenTheRoleHidesTheTopLevels()
+        throws Exception
+    {
+        final org.olap4j.OlapConnection connection =
+            TestContext.instance().create(
+                null, null, null, null, null,
+                "<Role name=\"CA\">\n"
+                + "  <SchemaGrant access=\"all\">\n"
+                + "    <CubeGrant cube=\"Sales\" access=\"all\">\n"
+                + "      <HierarchyGrant hierarchy=\"[Customers]\" access=\"custom\" rollupPolicy=\"Partial\" topLevel=\"[Customers].[State Province]\">\n"
+                + "        <MemberGrant member=\"[Customers].[USA].[CA]\" access=\"all\"/>\n"
+                + "      </HierarchyGrant>\n"
+                + "    </CubeGrant>\n"
+                + "  </SchemaGrant>\n"
+                + "</Role>")
+                .withRole("CA").getOlap4jConnection();
+        final org.olap4j.CellSet cellSet =
+            connection.createStatement().executeOlapQuery(
+                "select {[Measures].[Unit Sales]} on 0,\n"
+                + " {[Customers].[USA].[CA],"
+                + " [Customers].[USA].[CA].[San Francisco]} on 1\n"
+                + "from [Sales]");
+        int depth = 0;
+        for (org.olap4j.Position position
+            : cellSet.getAxes().get(1).getPositions())
+        {
+            final org.olap4j.metadata.Member member =
+                position.getMembers().get(0);
+            assertEquals(depth, member.getLevel().getDepth());
+            assertEquals(depth, member.getDepth());
+            depth++;
+        }
+        assertEquals(2, depth);
+    }
 }
 
 // End AccessControlTest.java

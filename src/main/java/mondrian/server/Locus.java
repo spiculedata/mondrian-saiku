@@ -108,7 +108,7 @@ public class Locus {
     }
 
     public final MondrianServer getServer() {
-        return execution.statement.getMondrianConnection().getServer();
+        return execution.getMondrianConnection().getServer();
     }
 
     public interface Action<T> {
