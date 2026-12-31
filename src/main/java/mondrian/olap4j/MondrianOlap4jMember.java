@@ -232,7 +232,11 @@ class MondrianOlap4jMember
     }
 
     public int getDepth() {
-        return member.getDepth();
+        // Counted from the first level the role can see, as Level.getDepth
+        // is. Callers compare the two (saiku#2754).
+        return member.getDepth()
+            - new MondrianOlap4jLevel(olap4jSchema, member.getLevel())
+                .getDepthOffset();
     }
 
     public Member getDataMember() {

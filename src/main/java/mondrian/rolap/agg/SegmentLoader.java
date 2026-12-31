@@ -22,6 +22,7 @@ import mondrian.resource.MondrianResource;
 import mondrian.rolap.*;
 import mondrian.rolap.agg.SegmentCacheManager.AbortException;
 import mondrian.rolap.cache.SegmentCacheIndex;
+import mondrian.server.Execution;
 import mondrian.server.Locus;
 import mondrian.server.monitor.SqlStatementEvent;
 import mondrian.spi.*;
@@ -188,11 +189,59 @@ public class SegmentLoader {
         List<StarPredicate> compoundPredicateList,
         List<Future<Map<Segment, SegmentWithData>>> segmentFutures)
     {
+        final Execution execution = Locus.peek().execution;
+        final List<Segment> marked = new ArrayList<Segment>();
+        try {
+            markLoading(
+                groupingSets, compoundPredicateList, execution, marked);
+            final String precomputedCalciteSql =
+                planCalciteSql(groupingSets, compoundPredicateList);
+            try {
+                segmentFutures.add(
+                    cacheMgr.sqlExecutor.submit(
+                        new SegmentLoadCommand(
+                            Locus.peek(),
+                            this,
+                            cellRequestCount,
+                            groupingSets,
+                            compoundPredicateList,
+                            precomputedCalciteSql)));
+            } catch (Exception e) {
+                throw new MondrianException(e);
+            }
+        } catch (RuntimeException | Error e) {
+            // No worker will report on these segments. Left marked as
+            // loading, they would block every later query that needs them
+            // (saiku#2747). We are on the cache manager's thread, so the
+            // index can be told directly.
+            for (Segment segment : marked) {
+                cacheMgr.getIndexRegistry().getIndex(segment.star)
+                    .loadFailed(segment.getHeader(), e);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Marks the segments as loading in the index, so that other queries wait
+     * for this load instead of starting their own.
+     *
+     * @param marked Receives each segment that this call marked
+     */
+    private void markLoading(
+        List<GroupingSet> groupingSets,
+        List<StarPredicate> compoundPredicateList,
+        Execution execution,
+        List<Segment> marked)
+    {
         if (!MondrianProperties.instance().DisableCaching.get()) {
             for (GroupingSet groupingSet : groupingSets) {
                 for (Segment segment : groupingSet.getSegments()) {
                     final SegmentCacheIndex index =
                         cacheMgr.getIndexRegistry().getIndex(segment.star);
+                    if (!index.contains(segment.getHeader())) {
+                        marked.add(segment);
+                    }
                     index.add(
                         segment.getHeader(),
                         new SegmentBuilder.StarSegmentConverter(
@@ -203,11 +252,21 @@ public class SegmentLoader {
                     // the segment by invoking getFuture.
                     Util.discard(
                         index.getFuture(
-                            Locus.peek().execution,
+                            execution,
                             segment.getHeader()));
                 }
             }
         }
+    }
+
+    /**
+     * Returns the Calcite SQL for a load, or null to use the legacy
+     * generator.
+     */
+    String planCalciteSql(
+        List<GroupingSet> groupingSets,
+        List<StarPredicate> compoundPredicateList)
+    {
         // Under backend=calcite, translate the request on the submitter
         // thread rather than the sqlExecutor worker. Two reasons, both
         // load-bearing:
@@ -343,19 +402,7 @@ public class SegmentLoader {
                 // to the legacy SQL string below.
             }
         }
-        try {
-            segmentFutures.add(
-                cacheMgr.sqlExecutor.submit(
-                    new SegmentLoadCommand(
-                        Locus.peek(),
-                        this,
-                        cellRequestCount,
-                        groupingSets,
-                        compoundPredicateList,
-                        precomputedCalciteSql)));
-        } catch (Exception e) {
-            throw new MondrianException(e);
-        }
+        return precomputedCalciteSql;
     }
 
     private static class SegmentLoadCommand
@@ -483,14 +530,17 @@ public class SegmentLoader {
             }
             throw stmt.handle(e);
         } finally {
-            if (stmt != null) {
-                stmt.close();
+            try {
+                if (stmt != null) {
+                    stmt.close();
+                }
+            } finally {
+                setFailOnStillLoadingSegments(
+                    this.cacheMgr,
+                    segmentMap,
+                    groupingSetsList,
+                    throwable);
             }
-            setFailOnStillLoadingSegments(
-                this.cacheMgr,
-                segmentMap,
-                groupingSetsList,
-                throwable);
         }
     }
 
@@ -680,8 +730,6 @@ public class SegmentLoader {
                         segmentDataset,
                         cohort.axes);
 
-                segmentSlotMap.put(segment, segmentWithData);
-
                 final SegmentHeader header = segmentWithData.getHeader();
                 final SegmentBody body =
                     segmentWithData.getData().createSegmentBody(
@@ -703,6 +751,10 @@ public class SegmentLoader {
                 // Send a message to the agg manager. It will place the segment
                 // in the index.
                 cacheSegment(cacheMgr, segment.star, header, body);
+
+                // Only now: a segment that is not in the map when an
+                // exception ends the load is reported as failed.
+                segmentSlotMap.put(segment, segmentWithData);
             }
         }
     }

@@ -15,6 +15,7 @@ import mondrian.rolap.*;
 import mondrian.server.*;
 import mondrian.server.Statement;
 import mondrian.spi.Dialect;
+import mondrian.spi.SegmentBody;
 import mondrian.test.*;
 import mondrian.util.DelegatingInvocationHandler;
 
@@ -181,6 +182,129 @@ public class SegmentLoaderTest extends BatchTestCase {
             getFor(
                 segmentFutures,
                 groupingSets.get(1).getSegments().get(0)));
+    }
+
+    /** Asks the cache index, on its own thread, for a segment's load. */
+    private Future<SegmentBody> loadInProgress(final Segment segment) {
+        return cacheMgr.execute(
+            new SegmentCacheManager.Command<Future<SegmentBody>>() {
+                public Future<SegmentBody> call() {
+                    return cacheMgr.getIndexRegistry().getIndex(segment.star)
+                        .getFuture(execution, segment.getHeader());
+                }
+
+                public Locus getLocus() {
+                    return locus;
+                }
+            });
+    }
+
+    /** Other tests in this class load the same segment. */
+    private void forget(final Segment segment) {
+        cacheMgr.execute(
+            new SegmentCacheManager.Command<Void>() {
+                public Void call() {
+                    cacheMgr.getIndexRegistry().getIndex(segment.star)
+                        .remove(segment.getHeader());
+                    return null;
+                }
+
+                public Locus getLocus() {
+                    return locus;
+                }
+            });
+    }
+
+    /**
+     * saiku#2747: a load that fails before its SQL is submitted must not
+     * leave its segments marked as loading. Nothing would ever complete
+     * them, and every later query that needs them would wait.
+     */
+    public void testFailureBeforeTheSqlIsSubmittedReleasesTheSegments() {
+        final GroupingSet groupingSet = getDefaultGroupingSet();
+        final List<GroupingSet> groupingSets =
+            new ArrayList<GroupingSet>(
+                Collections.singletonList(groupingSet));
+        forget(groupingSet.getSegments().get(0));
+        SegmentLoader loader = new SegmentLoader(cacheMgr) {
+            @Override
+            String planCalciteSql(
+                List<GroupingSet> sets,
+                List<StarPredicate> compoundPredicateList)
+            {
+                throw new MondrianException("database is away");
+            }
+        };
+        try {
+            loadOnCacheManagerThread(
+                loader,
+                groupingSets,
+                new ArrayList<Future<Map<Segment, SegmentWithData>>>());
+            fail("the query that started the load must fail");
+        } catch (RuntimeException e) {
+            // expected
+        }
+        assertNull(loadInProgress(groupingSet.getSegments().get(0)));
+    }
+
+    /**
+     * saiku#2747: closing the connection while its SQL runs must still
+     * complete the segment, one way or the other.
+     */
+    public void testClosingTheConnectionDuringALoadReleasesTheSegments()
+        throws Exception
+    {
+        final GroupingSet groupingSet = getDefaultGroupingSet();
+        final List<GroupingSet> groupingSets =
+            new ArrayList<GroupingSet>(
+                Collections.singletonList(groupingSet));
+        forget(groupingSet.getSegments().get(0));
+        final org.olap4j.OlapConnection closing =
+            getTestContext().getOlap4jConnection();
+        final Locus closingLocus =
+            new Locus(
+                new Execution(
+                    (Statement) closing.createStatement(), 0),
+                null,
+                null);
+        final java.util.concurrent.CountDownLatch marked =
+            new java.util.concurrent.CountDownLatch(1);
+        SegmentLoader loader = new SegmentLoader(cacheMgr) {
+            SqlStatement createExecuteSql(
+                int cellRequestCount,
+                GroupingSetsList groupingSetsList,
+                List<StarPredicate> compoundPredicateList,
+                String precomputedCalciteSql)
+            {
+                try {
+                    marked.await();
+                    closing.close();
+                } catch (Exception e) {
+                    throw new RuntimeException(e);
+                }
+                return new MockSqlStatement(
+                    cellRequestCount, groupingSetsList, getData(true));
+            }
+        };
+        final Locus testLocus = locus;
+        locus = closingLocus;
+        try {
+            loadOnCacheManagerThread(
+                loader,
+                groupingSets,
+                new ArrayList<Future<Map<Segment, SegmentWithData>>>());
+        } finally {
+            locus = testLocus;
+        }
+        final Future<SegmentBody> load =
+            loadInProgress(groupingSet.getSegments().get(0));
+        marked.countDown();
+        assertNotNull(load);
+        try {
+            load.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            // A failed load is fine: the next query starts a new one.
+        }
     }
 
     private ResultSet toResultSet(final List<Object[]> list) {

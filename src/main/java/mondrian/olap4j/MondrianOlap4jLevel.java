@@ -67,7 +67,11 @@ class MondrianOlap4jLevel
         return level.getDepth() - getDepthOffset();
     }
 
-    private int getDepthOffset() {
+    /**
+     * Returns how many levels the current role cannot see at the top of this
+     * hierarchy.
+     */
+    int getDepthOffset() {
         final Role.HierarchyAccess accessDetails =
             olap4jSchema.olap4jCatalog.olap4jDatabaseMetaData.olap4jConnection
                 .getMondrianConnection2().getRole().getAccessDetails(

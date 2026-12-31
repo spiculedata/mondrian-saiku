@@ -40,6 +40,14 @@ public class Execution {
     final StatementImpl statement;
 
     /**
+     * The connection this execution started on. Kept here because an olap4j
+     * statement can no longer name its connection once that has been closed,
+     * and a segment load still running then must be able to report that it
+     * ended (saiku#2747).
+     */
+    private final RolapConnection connection;
+
+    /**
      * Holds a collection of the SqlStatements which were used by this
      * execution instance. All operations on the map must be synchronized
      * on it.
@@ -102,6 +110,8 @@ public class Execution {
         this.parent = parentExec;
         this.id = SEQ.getAndIncrement();
         this.statement = (StatementImpl) statement;
+        this.connection =
+            statement == null ? null : statement.getMondrianConnection();
         this.timeoutIntervalMillis = timeoutIntervalMillis;
     }
 
@@ -155,12 +165,19 @@ public class Execution {
             : null;
     }
 
+    /**
+     * Returns the connection this execution started on, which may have been
+     * closed since.
+     */
+    public RolapConnection getMondrianConnection() {
+        return connection;
+    }
+
     public void tracePhase(
         int hitCount,
         int missCount,
         int pendingCount)
     {
-        final RolapConnection connection = statement.getMondrianConnection();
         final MondrianServer server = connection.getServer();
         final int hitCountInc = hitCount - this.cellCacheHitCount;
         final int missCountInc = missCount - this.cellCacheMissCount;
@@ -450,8 +467,6 @@ public class Execution {
     }
 
     private void fireExecutionEndEvent() {
-        final RolapConnection connection =
-            statement.getMondrianConnection();
         final MondrianServer server = connection.getServer();
         server.getMonitor().sendEvent(
             new ExecutionEndEvent(
@@ -468,8 +483,6 @@ public class Execution {
     }
 
     private void fireExecutionStartEvent() {
-        final RolapConnection connection =
-            statement.getMondrianConnection();
         final MondrianServer server = connection.getServer();
         server.getMonitor().sendEvent(
             new ExecutionStartEvent(

@@ -329,8 +329,7 @@ public class SegmentCacheManager {
                 System.currentTimeMillis(),
                 locus.getServer().getMonitor(),
                 locus.getServer().getId(),
-                locus.execution.getMondrianStatement()
-                    .getMondrianConnection().getId(),
+                locus.execution.getMondrianConnection().getId(),
                 locus.execution.getMondrianStatement().getId(),
                 locus.execution.getId(),
                 star,
@@ -359,8 +358,7 @@ public class SegmentCacheManager {
                 System.currentTimeMillis(),
                 locus.getServer().getMonitor(),
                 locus.getServer().getId(),
-                locus.execution.getMondrianStatement()
-                    .getMondrianConnection().getId(),
+                locus.execution.getMondrianConnection().getId(),
                 locus.execution.getMondrianStatement().getId(),
                 locus.execution.getId(),
                 star,
@@ -388,8 +386,7 @@ public class SegmentCacheManager {
                 System.currentTimeMillis(),
                 locus.getServer().getMonitor(),
                 locus.getServer().getId(),
-                locus.execution.getMondrianStatement()
-                    .getMondrianConnection().getId(),
+                locus.execution.getMondrianConnection().getId(),
                 locus.execution.getMondrianStatement().getId(),
                 locus.execution.getId(),
                 this,
