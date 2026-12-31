@@ -117,49 +117,6 @@ class MdxEngineMetamorphicPropertyTest {
 
     /**
      * Characterisation test for a CONFIRMED DEFECT found by this suite:
-     * <strong>native {@code TopCount(S, 0, M)} returns every member instead of none.</strong>
-     * Tracked as issue #141.
-     *
-     * <p>A count of zero means "take the top nothing", so the result must be the empty set — which
-     * is exactly what the in-memory path returns. Native evaluation appears to treat zero as
-     * "no limit".
-     *
-     * <p>Established, and distinct from the {@code Filter} defect above:
-     *
-     * <ul>
-     *   <li>Three hierarchies, three different member counts, same shape: Store Country returns 1
-     *       instead of 0, Time Year 1 instead of 0, Store Type 5 instead of 0. In each case the
-     *       native result is every member with fact data.
-     *   <li>It is not stale caching. Running {@code n = 3} first in a fresh JVM gives the same
-     *       answer as running {@code n = 0} first, and {@code RolapNativeTopCount.getCacheKey}
-     *       does include the count.
-     *   <li>{@code BottomCount}, {@code Head} and {@code Tail} all handle zero correctly, so it is
-     *       specific to {@code TopCount} rather than general to the limit rewrite.
-     * </ul>
-     *
-     * <p>Severity: a "top N" panel whose N is computed and happens to reach zero renders the entire
-     * result set instead of nothing. Left unfixed for the same reason as the {@code Filter} defect —
-     * the fix is inside native evaluation and needs an owner who can weigh the push-down
-     * consequences. See {@code src/test/hegel/README.md}.
-     */
-    @Test
-    void nativeTopCountOfZeroReturnsEverything() {
-        String set = "[Store].[Stores].[Store Country].Members";
-        String topZero = "TopCount(" + set + ", 0, " + FoodMart.ADDITIVE_MEASURE + ")";
-
-        assertEquals(
-                List.of(),
-                FoodMart.withoutNativeEvaluation(() -> FoodMart.membersOf(topZero)),
-                "precondition: the in-memory path correctly returns the empty set");
-        assertEquals(
-                List.of("[Store].[Stores].[USA]"),
-                FoodMart.membersOf(topZero),
-                "witness changed — native TopCount(.., 0, ..) may have been fixed; if so, restore the "
-                        + "zero to MdxGenerator.nonZeroCount and delete this test");
-    }
-
-    /**
-     * Characterisation test for a CONFIRMED DEFECT found by this suite:
      * <strong>{@code Hierarchize(TopCount(...))} and {@code Hierarchize(BottomCount(...))} throw
      * {@link UnsupportedOperationException} for most values of {@code n}.</strong> Tracked as issue #139.
      *

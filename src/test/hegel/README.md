@@ -155,11 +155,6 @@ that fails the day it is fixed:
   (`hierarchizeMemberList` returns early for lists of length ≤ 1). **The data-dependence is why it has
   survived** — top 10 of 100 is a ratio of 0.1, squarely in the crashing band, so a report that works
   on a small dimension breaks when the dimension grows.
-- **[#141] Native `TopCount(S, 0, M)` returns every member instead of none** (`MdxEngineMetamorphicPropertyTest`).
-  Visible at source: `TopBottomCountFunDef.evaluateList` consults the native evaluator and returns
-  *before* reaching its own `if (n == 0) return emptyList` guard, so that guard is dead whenever
-  native evaluation applies. Not stale caching — running `n = 3` first in a fresh JVM behaves the
-  same, and `RolapNativeTopCount.getCacheKey` does include the count.
 - **[#137] `Filter(S, <constant true>)` silently drops members with no fact rows** (`MdxEngineMetamorphicPropertyTest`).
   Not the predicate (`1 = 1` references no measure), not one hierarchy (Store Country 3 → 1, Time
   Year 2 → 1, Store Type 6 → 5). It is native evaluation: with `EnableNativeFilter`,

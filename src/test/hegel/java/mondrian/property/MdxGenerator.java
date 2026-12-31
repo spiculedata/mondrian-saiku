@@ -120,10 +120,10 @@ public final class MdxGenerator {
                 return "Filter(" + build(tc, level, depth - 1) + ", " + FoodMart.ADDITIVE_MEASURE + " > "
                         + tc.draw(dev.hegel.Generators.integers().min(0).max(20000)) + ")";
             case 7:
-                return "TopCount(" + build(tc, level, depth - 1) + ", " + tc.draw(nonZeroCount()) + ", "
+                return "TopCount(" + build(tc, level, depth - 1) + ", " + tc.draw(smallCount()) + ", "
                         + FoodMart.ADDITIVE_MEASURE + ")";
             case 8:
-                return "BottomCount(" + build(tc, level, depth - 1) + ", " + tc.draw(nonZeroCount()) + ", "
+                return "BottomCount(" + build(tc, level, depth - 1) + ", " + tc.draw(smallCount()) + ", "
                         + FoodMart.ADDITIVE_MEASURE + ")";
             case 9: {
                 String inner = build(tc, level, depth - 1);
@@ -196,22 +196,9 @@ public final class MdxGenerator {
         return expr.contains("TopCount(") || expr.contains("BottomCount(");
     }
 
-    /** Counts for {@code Head}/{@code Tail}, where zero is legal and correctly handled. */
+    /** Counts for {@code Head}, {@code Tail}, {@code TopCount} and {@code BottomCount}. Zero is legal. */
     private static Generator<Integer> smallCount() {
         return dev.hegel.Generators.integers().min(0).max(10);
-    }
-
-    /**
-     * Counts for {@code TopCount}/{@code BottomCount}, excluding zero.
-     *
-     * <p>{@code TopCount(S, 0, M)} is a characterised defect — native evaluation treats a count of
-     * zero as "no limit" and returns every member instead of none. It has its own pinning test in
-     * {@code MdxEngineMetamorphicPropertyTest}, so leaving it in the generator would only make every
-     * property that draws a {@code TopCount} fail for that one already-recorded reason. Restore the
-     * zero here when that defect is fixed.
-     */
-    private static Generator<Integer> nonZeroCount() {
-        return dev.hegel.Generators.integers().min(1).max(10);
     }
 
     /** Two levels from different hierarchies, so a {@code Crossjoin} of them is well formed. */
