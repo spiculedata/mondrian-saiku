@@ -205,6 +205,9 @@ public class RolapNativeFilter extends RolapNativeSet {
         if (isPreferInterpreter(cjArgs, false)) {
             return null;
         }
+        if (dependsOnLimitedRollup(evaluator, cjArgs)) {
+            return null;
+        }
 
         // generate the WHERE condition
         // Need to generate where condition here to determine whether

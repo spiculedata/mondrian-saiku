@@ -61,8 +61,19 @@ public class IdentifierParser extends org.olap4j.impl.IdentifierParser {
                 (Member) schemaReader.lookupCompound(
                     cube, mondrianSegmentList, !ignoreInvalid,
                     Category.Member);
+            if (member != null) {
+                // As Util.lookup does for an identifier in the query.
+                member =
+                    schemaReader.getRole().canAccess(member)
+                        ? schemaReader.substitute(member)
+                        : null;
+            }
             if (member == null) {
-                assert ignoreInvalid;
+                if (!ignoreInvalid) {
+                    throw MondrianResource.instance().MdxChildObjectNotFound.ex(
+                        Util.implode(mondrianSegmentList),
+                        cube.getQualifiedName());
+                }
                 if (expectedHierarchy != null) {
                     return expectedHierarchy.getNullMember();
                 } else {

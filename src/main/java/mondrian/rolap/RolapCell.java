@@ -114,13 +114,15 @@ public class RolapCell implements Cell {
         // the array of members, so it MUST be called before calling
         // RolapAggregationManager.makeDrillThroughRequest
         StarPredicate starPredicateSlicer =
-            buildDrillthroughSlicerPredicate(
+            restrictToRole(
                 currentMembers,
-                result.getSlicerAxis());
+                buildDrillthroughSlicerPredicate(
+                    currentMembers,
+                    result.getSlicerAxis()));
         DrillThroughCellRequest cellRequest =
             RolapAggregationManager.makeDrillThroughRequest(
                 currentMembers, extendedContext, result.getCube(),
-                fields);
+                fields, getRole());
         if (cellRequest == null) {
             return null;
         }
@@ -150,12 +152,14 @@ public class RolapCell implements Cell {
         // the array of members, so it MUST be called before calling
         // RolapAggregationManager.makeDrillThroughRequest
         StarPredicate starPredicateSlicer =
-            buildDrillthroughSlicerPredicate(
+            restrictToRole(
                 currentMembers,
-                result.getSlicerAxis());
+                buildDrillthroughSlicerPredicate(
+                    currentMembers,
+                    result.getSlicerAxis()));
         DrillThroughCellRequest cellRequest =
             RolapAggregationManager.makeDrillThroughRequest(
-                currentMembers, false, result.getCube(), null);
+                currentMembers, false, result.getCube(), null, getRole());
         if (cellRequest == null) {
             return -1;
         }
@@ -191,6 +195,106 @@ public class RolapCell implements Cell {
             throw stmt.handle(e);
         } finally {
             stmt.close();
+        }
+    }
+
+    private Role getRole() {
+        return result.getExecution().getMondrianStatement()
+            .getMondrianConnection().getRole();
+    }
+
+    /**
+     * Restricts drill-through to the facts of the members that the role sees.
+     *
+     * <p>This does not depend on the rollup policy, which is about totals.
+     *
+     * @param members Members of the cell
+     * @param predicate Predicate to add to, or null
+     * @return Predicate, or null if there is nothing to restrict
+     */
+    private StarPredicate restrictToRole(
+        List<RolapMember> members,
+        StarPredicate predicate)
+    {
+        final Role role = getRole();
+        final RolapCube cube =
+            chooseDrillThroughCube(members, result.getCube());
+        if (cube == null) {
+            return predicate; // there will be no request
+        }
+        final RolapMeasureGroup measureGroup =
+            (members.get(0) instanceof RolapStoredMeasure
+                ? (RolapStoredMeasure) members.get(0)
+                : (RolapStoredMeasure) cube.getMeasures().get(0))
+                .getMeasureGroup();
+        final SchemaReader reader =
+            result.getCube().getSchemaReader(role).withLocus();
+        for (RolapMember member : members) {
+            final RolapCubeHierarchy hierarchy = member.getHierarchy();
+            if (member.isMeasure()
+                || role.getAccess(hierarchy) != Access.CUSTOM
+                || !measureGroup.existsLink(member.getDimension()))
+            {
+                continue;
+            }
+            final Role.HierarchyAccess access =
+                role.getAccessDetails(hierarchy);
+            if (access.getAccess(member) == Access.ALL
+                && !access.hasInaccessibleDescendants(member))
+            {
+                continue;
+            }
+            final List<StarPredicate> visible = new ArrayList<StarPredicate>();
+            addVisible(
+                member.isAll()
+                    ? reader.getHierarchyRootMembers(hierarchy)
+                    : reader.getMemberChildren(member),
+                access,
+                reader,
+                new RolapSchema.CubeRouter(measureGroup, member.getDimension()),
+                visible);
+            final StarPredicate restriction =
+                visible.isEmpty()
+                    ? LiteralStarPredicate.FALSE
+                    : visible.size() == 1
+                    ? visible.get(0)
+                    : new OrPredicate(visible);
+            predicate =
+                predicate == null
+                    ? restriction
+                    : new AndPredicate(Arrays.asList(predicate, restriction));
+        }
+        return predicate;
+    }
+
+    /**
+     * Adds a predicate for each of the highest members that the role sees in
+     * full.
+     */
+    private static void addVisible(
+        List<Member> members,
+        Role.HierarchyAccess access,
+        SchemaReader reader,
+        RolapSchema.PhysRouter router,
+        List<StarPredicate> visible)
+    {
+        for (Member member : members) {
+            final boolean all = access.getAccess(member) == Access.ALL;
+            final boolean complete =
+                all && !access.hasInaccessibleDescendants(member);
+            final boolean parentChild =
+                ((RolapMember) member).getLevel().isParentChild();
+            final List<Member> children =
+                complete && !parentChild || member.isAll() && complete
+                    ? Collections.<Member>emptyList()
+                    : reader.getMemberChildren(member);
+            // A union of roles may see a leaf that one of the roles denies. In
+            // a parent-child hierarchy, a member has facts of its own.
+            if (complete || all && (children.isEmpty() || parentChild)) {
+                visible.add(
+                    Predicates.memberPredicate(router, (RolapMember) member));
+            }
+            addVisible(children, access, reader, router, visible);
         }
     }
 

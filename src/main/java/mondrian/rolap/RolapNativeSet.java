@@ -64,6 +64,44 @@ public abstract class RolapNativeSet extends RolapNative {
      */
     protected abstract boolean restrictMemberTypes();
 
+    /**
+     * Returns whether a value that a condition or an order would read depends
+     * on the role: whether a member in the context, or one that the set may
+     * return, has a limited total (rollup policy 'partial' or 'hidden').
+     *
+     * <p>The database does not compute limited totals, so such a set is not
+     * evaluated natively.
+     *
+     * @param evaluator Evaluator
+     * @param args Arguments of the set
+     * @return Whether values are limited by the role
+     */
+    protected static boolean dependsOnLimitedRollup(
+        RolapEvaluator evaluator,
+        CrossJoinArg[] args)
+    {
+        for (Member member : evaluator.getMembers()) {
+            if (member instanceof RolapHierarchy.LimitedRollupMember) {
+                return true;
+            }
+        }
+        final Role role = evaluator.getSchemaReader().getRole();
+        for (CrossJoinArg arg : args) {
+            final RolapLevel level = arg.getLevel();
+            if (level == null) {
+                continue;
+            }
+            final Hierarchy hierarchy = level.getHierarchy();
+            if (role.getAccess(hierarchy) == Access.CUSTOM
+                && role.getAccessDetails(hierarchy).getRollupPolicy()
+                != Role.RollupPolicy.FULL)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     protected CrossJoinArgFactory crossJoinArgFactory() {
         return new CrossJoinArgFactory(restrictMemberTypes());
     }
