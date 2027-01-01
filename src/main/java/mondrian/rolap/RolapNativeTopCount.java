@@ -198,6 +198,9 @@ public class RolapNativeTopCount extends RolapNativeSet {
         if (isPreferInterpreter(cjArgs, false)) {
             return null;
         }
+        if (dependsOnLimitedRollup(evaluator, cjArgs)) {
+            return null;
+        }
 
         // extract count
         if (!(args[1] instanceof Literal)) {

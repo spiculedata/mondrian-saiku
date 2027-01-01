@@ -873,6 +873,10 @@ public class SqlMemberSource
         final SqlContextConstraint contextConstraint =
             (SqlContextConstraint) constraint;
         final Evaluator evaluator = contextConstraint.getEvaluator();
+        if (evaluator.getSchemaReader().getRole().hasPredicateGrants()) {
+            // See FastBatchingCellReader.Batch.pullUp.
+            return null;
+        }
         final RolapMeasureGroup measureGroup = evaluator.getMeasureGroup();
         if (measureGroup == null) {
             // measure is calculated; we can't continue

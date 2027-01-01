@@ -1891,6 +1891,16 @@ class BatchLoader {
                 return null;
             }
             final RolapStar star = getStar();
+            // Row security is a condition on a column of the fact table, so
+            // read the fact table.
+            for (RolapStar.Measure measure : measuresList) {
+                if (!mondrian.calcite.CalcitePlannerAdapters
+                    .predicateSecurityCacheKey(
+                        measure, star).isEmpty())
+                {
+                    return null;
+                }
+            }
             final RolapMeasureGroup aggMeasureGroup =
                 galaxy.findAgg(
                     star,

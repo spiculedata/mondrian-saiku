@@ -479,6 +479,95 @@ public class RolapHierarchy extends HierarchyBase {
     }
 
     /**
+     * Replaces the members of a list whose value is limited by a role with the
+     * members that make up that value: with a rollup policy of 'partial', the
+     * lowest descendants that the role sees; with 'hidden', none, because the
+     * member has no value.
+     *
+     * <p>For a caller that reads the facts of a whole list at once. One that
+     * evaluates each member gets the limited value anyway.
+     *
+     * @param evaluator Evaluator
+     * @param tupleList List of members or tuples
+     * @return List without limited members; may be empty
+     */
+    public static TupleList expandLimitedRollups(
+        RolapEvaluator evaluator,
+        TupleList tupleList)
+    {
+        boolean limited = false;
+        for (List<Member> tuple : tupleList) {
+            for (Member member : tuple) {
+                limited |= member instanceof LimitedRollupMember;
+            }
+        }
+        if (!limited) {
+            return tupleList;
+        }
+        final Map<Member, List<Member>> expansions =
+            new HashMap<Member, List<Member>>();
+        // Tuples may now overlap, or be the same. It does not matter to a
+        // predicate, but there is no need to repeat them.
+        final Set<List<Member>> tuples = new LinkedHashSet<List<Member>>();
+        for (List<Member> tuple : tupleList) {
+            List<List<Member>> products =
+                Collections.singletonList(Collections.<Member>emptyList());
+            for (Member member : tuple) {
+                List<Member> members = Collections.singletonList(member);
+                if (member instanceof LimitedRollupMember) {
+                    members = expansions.get(member);
+                    if (members == null) {
+                        members =
+                            expandLimitedRollup(
+                                evaluator, (LimitedRollupMember) member);
+                        expansions.put(member, members);
+                    }
+                }
+                final List<List<Member>> next = new ArrayList<List<Member>>();
+                for (List<Member> product : products) {
+                    for (Member m : members) {
+                        final List<Member> t = new ArrayList<Member>(product);
+                        t.add(m);
+                        next.add(t);
+                    }
+                }
+                products = next;
+            }
+            tuples.addAll(products);
+        }
+        final TupleList result =
+            TupleCollections.createList(tupleList.getArity(), tuples.size());
+        for (List<Member> tuple : tuples) {
+            result.add(tuple);
+        }
+        return result;
+    }
+
+    private static List<Member> expandLimitedRollup(
+        RolapEvaluator evaluator,
+        LimitedRollupMember member)
+    {
+        final RolapCubeHierarchy hierarchy = member.getHierarchy();
+        final HierarchyAccess access =
+            evaluator.getSchemaReader().getRole().getAccessDetails(hierarchy);
+        if (access.getRollupPolicy() == Role.RollupPolicy.HIDDEN) {
+            return Collections.emptyList();
+        }
+        final int savepoint = evaluator.savepoint();
+        try {
+            // The list does not depend on the rest of the context: the tuple
+            // that the member belongs to may have another one.
+            evaluator.setNonEmpty(false);
+            return hierarchy.getLowestMembersForAccess(
+                evaluator,
+                access,
+                evaluator.getSchemaReader().getMemberChildren(member));
+        } finally {
+            evaluator.restore(savepoint);
+        }
+    }
+
+    /**
      * Member reader which wraps a hierarchy's member reader, and if the
      * role has limited access to the hierarchy, replaces members with
      * dummy members which evaluate to the sum of only the accessible children.

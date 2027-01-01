@@ -78,9 +78,26 @@ public abstract class RolapAggregationManager {
         RolapCube cube,
         List<Exp> fieldsList)
     {
+        return makeDrillThroughRequest(
+            members, extendedContext, cube, fieldsList, null);
+    }
+
+    /**
+     * As {@link #makeDrillThroughRequest(List, boolean, RolapCube, List)}, but
+     * returns only columns that a role sees.
+     *
+     * @param role Role, or null to return all columns
+     */
+    public static DrillThroughCellRequest makeDrillThroughRequest(
+        final List<RolapMember> members,
+        final boolean extendedContext,
+        RolapCube cube,
+        List<Exp> fieldsList,
+        Role role)
+    {
         assert cube != null;
         return (DrillThroughCellRequest) makeCellRequest(
-            members, true, extendedContext, cube, fieldsList, null);
+            members, true, extendedContext, cube, fieldsList, null, role);
     }
 
     /**
@@ -185,7 +202,8 @@ public abstract class RolapAggregationManager {
             extendedContext,
             cube,
             fieldsList,
-            evaluator);
+            evaluator,
+            null);
     }
 
     private static CellRequest makeCellRequest(
@@ -194,7 +212,8 @@ public abstract class RolapAggregationManager {
         final boolean extendedContext,
         RolapCube cube,
         List<Exp> fieldsList,
-        Evaluator evaluator)
+        Evaluator evaluator,
+        Role role)
     {
         // Need cube for drill-through requests
         assert drillThrough == (cube != null);
@@ -250,12 +269,15 @@ public abstract class RolapAggregationManager {
                             Util.parseIdentifier(exp.toString()),
                             false,
                             Category.Unknown);
-                    if (member == null) {
+                    if (member == null
+                        || role != null && !role.canAccess(member))
+                    {
                         throw MondrianResource.instance()
                             .DrillthroughUnknownMemberInReturnClause
                                 .ex(exp.toString());
                     }
-                    addDrillthroughColumn(member, measureGroup, request);
+                    addDrillthroughColumn(
+                        member, measureGroup, request, role);
                 }
             }
 
@@ -305,12 +327,12 @@ public abstract class RolapAggregationManager {
                         // map to a DB column.
                         if (!level.isAll()) {
                             addNonConstrainingColumns(
-                                level, measureGroup, request);
+                                level, measureGroup, request, role);
                             if (extendedContext) {
                                 while (level.getChildLevel() != null) {
                                     level = level.getChildLevel();
                                     addNonConstrainingColumns(
-                                        level, measureGroup, request);
+                                        level, measureGroup, request, role);
                                 }
                             }
                         }
@@ -374,11 +396,13 @@ public abstract class RolapAggregationManager {
      * @param level Level to constrain
      * @param measureGroup Measure group
      * @param request Cell request
+     * @param role Role; levels that it does not see are left out. May be null
      */
     private static void addNonConstrainingColumns(
         RolapCubeLevel level,
         final RolapMeasureGroup measureGroup,
-        final CellRequest request)
+        final CellRequest request,
+        final Role role)
     {
         List<RolapCubeLevel> levels = new ArrayList<RolapCubeLevel>();
         if (request.extendedContext) {
@@ -395,6 +419,9 @@ public abstract class RolapAggregationManager {
             levels.add(level);
         }
         for (RolapCubeLevel currentLevel : levels) {
+            if (!isVisible(currentLevel, role)) {
+                continue;
+            }
             for (RolapSchema.PhysColumn column
                 : currentLevel.attribute.getKeyList())
             {
@@ -415,10 +442,34 @@ public abstract class RolapAggregationManager {
         }
     }
 
+    /**
+     * Returns whether drill-through may show the members of a level.
+     *
+     * <p>The access to the hierarchy decides, not that to the dimension.
+     */
+    private static boolean isVisible(RolapCubeLevel level, Role role) {
+        if (role == null) {
+            return true;
+        }
+        final RolapCubeHierarchy hierarchy = level.getHierarchy();
+        switch (role.getAccess(hierarchy)) {
+        case NONE:
+            return false;
+        case CUSTOM:
+            final Role.HierarchyAccess access =
+                role.getAccessDetails(hierarchy);
+            return level.getDepth() >= access.getTopLevelDepth()
+                && level.getDepth() <= access.getBottomLevelDepth();
+        default:
+            return true;
+        }
+    }
+
     private static void addDrillthroughColumn(
         final OlapElement element,
         final RolapMeasureGroup measureGroup,
-        final DrillThroughCellRequest request)
+        final DrillThroughCellRequest request,
+        final Role role)
     {
         final RolapCubeLevel level;
         if (element.getDimension().isMeasures()) {
@@ -450,6 +501,11 @@ public abstract class RolapAggregationManager {
             throw MondrianResource.instance()
                 .DrillthroughInvalidMemberInReturnClause
                     .ex(element.getUniqueName(), element.getClass().getName());
+        }
+        if (!isVisible(level, role)) {
+            throw MondrianResource.instance()
+                .DrillthroughUnknownMemberInReturnClause
+                    .ex(element.getUniqueName());
         }
         if (level.getHierarchy().closureFor != null) {
             return;

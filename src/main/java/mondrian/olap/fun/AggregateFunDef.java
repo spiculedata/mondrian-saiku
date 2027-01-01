@@ -14,10 +14,10 @@ import mondrian.calc.impl.*;
 import mondrian.mdx.MemberExpr;
 import mondrian.mdx.ResolvedFunCall;
 import mondrian.olap.*;
-import mondrian.olap.Role.RollupPolicy;
 import mondrian.rolap.RolapAggregator;
 import mondrian.rolap.RolapCubeDimension;
 import mondrian.rolap.RolapEvaluator;
+import mondrian.rolap.RolapHierarchy;
 
 import mondrian.rolap.RolapMeasureGroup;
 
@@ -188,6 +188,18 @@ public class AggregateFunDef extends AbstractAggregateFunDef {
                 return DoubleNull;
             }
 
+            // The facts of the list are read together, without evaluating its
+            // members one by one, so replace each member that the role sees
+            // only in part by what the role sees of it.
+            if (evaluator instanceof RolapEvaluator) {
+                tupleList =
+                    RolapHierarchy.expandLimitedRollups(
+                        (RolapEvaluator) evaluator, tupleList);
+                if (tupleList.size() == 0) {
+                    return DoubleNull;
+                }
+            }
+
             // Optimize the list
             // E.g.
             // List consists of:
@@ -228,26 +240,24 @@ public class AggregateFunDef extends AbstractAggregateFunDef {
         /**
          * Analyzes a list of tuples and determines if the list can
          * be safely optimized. If a member of the tuple list is on
-         * a hierarchy for which a rollup policy of PARTIAL is set,
-         * it is not safe to optimize that list.
+         * a hierarchy that the role does not see in full, it is not safe to
+         * optimize that list, whatever the rollup policy.
          */
         private static boolean canOptimize(
             Evaluator evaluator,
             TupleList tupleList)
         {
-            // If members of this hierarchy are controlled by a role which
-            // enforces a rollup policy of partial, we cannot safely
-            // optimize the tuples list as it might end up rolling up to
-            // the parent while not all children are actually accessible.
-            for (List<Member> tupleMembers : tupleList) {
-                for (Member member : tupleMembers) {
-                    final RollupPolicy policy =
-                        evaluator.getSchemaReader().getRole()
-                            .getAccessDetails(member.getHierarchy())
-                            .getRollupPolicy();
-                    if (policy == RollupPolicy.PARTIAL) {
-                        return false;
-                    }
+            // Only optimize hierarchies that the role sees in full. All tuples
+            // have the same hierarchies.
+            if (tupleList.isEmpty()) {
+                return true;
+            }
+            final Role role = evaluator.getSchemaReader().getRole();
+            for (Member member : tupleList.get(0)) {
+                if (!member.isMeasure()
+                    && role.getAccess(member.getHierarchy()) != Access.ALL)
+                {
+                    return false;
                 }
             }
             return true;
