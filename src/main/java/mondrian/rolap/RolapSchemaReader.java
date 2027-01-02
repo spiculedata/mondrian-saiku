@@ -274,6 +274,13 @@ public class RolapSchemaReader
         if (!this.role.canAccess(_level)) {
             return 1;
         }
+        if (role.getAccess(level.getHierarchy()) == Access.CUSTOM) {
+            // The counts below are of all members, and shared by all roles.
+            return materialize
+                ? getMemberReader(level.getHierarchy())
+                    .getLevelMemberCount(level)
+                : Integer.MIN_VALUE;
+        }
 
         int rowCount = Integer.MIN_VALUE;
         if (approximate) {

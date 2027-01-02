@@ -65,6 +65,42 @@ public class NativeRoleReadTest extends FoodMartTestCase {
         check(context("partial", ONE_STORE), 67);
     }
 
+    /** The number of members of a level is not shared between roles. */
+    public void testLevelCardinality() {
+        final TestContext all = TestContext.instance().withFreshConnection();
+        final int total;
+        try {
+            total = cardinality(all);
+            assertTrue("total " + total, total > 1);
+            assertEquals(1, cardinality(context("full", ONE_STORE)));
+            assertEquals(total, cardinality(all));
+        } finally {
+            all.close();
+        }
+        // The other way round, in a schema that nobody has used yet.
+        final TestContext context = context("full", ONE_STORE);
+        assertEquals(1, cardinality(context));
+        assertEquals(total, cardinality(context.withRole(null)));
+        assertEquals(1, cardinality(context));
+    }
+
+    private static int cardinality(TestContext context) {
+        final mondrian.olap.SchemaReader reader =
+            context.getConnection().getSchema().lookupCube("Sales", true)
+                .getSchemaReader(context.getConnection().getRole())
+                .withLocus();
+        for (mondrian.olap.Dimension dimension
+            : reader.getCube().getDimensionList())
+        {
+            if (dimension.getName().equals("Store")) {
+                return reader.getLevelCardinality(
+                    dimension.getHierarchyList().get(0).getLevelList().get(3),
+                    true, true);
+            }
+        }
+        throw new AssertionError();
+    }
+
     public void testChildrenCardinality() {
         final TestContext context = context("partial", ONE_STORE);
         final String result =

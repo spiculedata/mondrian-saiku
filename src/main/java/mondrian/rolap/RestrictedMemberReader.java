@@ -28,6 +28,7 @@ class RestrictedMemberReader extends DelegatingMemberReader {
 
     private final Role.HierarchyAccess hierarchyAccess;
     private final boolean ragged;
+    private final boolean restricted;
     private final SqlConstraintFactory sqlConstraintFactory =
         SqlConstraintFactory.instance();
 
@@ -46,6 +47,7 @@ class RestrictedMemberReader extends DelegatingMemberReader {
         super(memberReader);
         RolapHierarchy hierarchy = memberReader.getHierarchy();
         ragged = hierarchy.isRagged();
+        restricted = role.getAccess(hierarchy) == Access.CUSTOM;
         if (role.getAccessDetails(hierarchy) == null) {
             assert ragged;
             hierarchyAccess = RoleImpl.createAllAccess(hierarchy);
@@ -246,7 +248,9 @@ class RestrictedMemberReader extends DelegatingMemberReader {
     }
 
     public int getLevelMemberCount(RolapCubeLevel level) {
-        return getMembersInLevel(level).size();
+        return restricted
+            ? getMembersInLevel(level).size()
+            : super.getLevelMemberCount(level);
     }
 
     public RolapMember getDefaultMember() {
