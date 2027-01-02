@@ -91,6 +91,8 @@ public class JdbcDialectImpl implements Dialect {
 
     private final Pattern unquotedIdentifierRegexp;
 
+    private final StringLiteralStyle stringLiteralStyle;
+
     private static final int[] RESULT_SET_TYPE_VALUES = {
         ResultSet.TYPE_FORWARD_ONLY,
         ResultSet.TYPE_SCROLL_INSENSITIVE,
@@ -151,6 +153,8 @@ public class JdbcDialectImpl implements Dialect {
         this.maxColumnNameLength = deduceMaxColumnNameLength(metaData);
         this.databaseProduct =
             getProduct(this.productName, this.productVersion);
+        this.stringLiteralStyle =
+            StringLiteralStyle.of(this.productName, connection);
         this.permitsSelectNotInGroupBy =
             deduceSupportsSelectNotInGroupBy(connection);
         this.statisticsProviders = computeStatisticsProviders();
@@ -186,6 +190,7 @@ public class JdbcDialectImpl implements Dialect {
         permitsSelectNotInGroupBy = true;
         statisticsProviders = null;
         unquotedIdentifierRegexp = null;
+        stringLiteralStyle = StringLiteralStyle.STANDARD;
     }
 
     public DatabaseProduct getDatabaseProduct() {
@@ -364,7 +369,7 @@ public class JdbcDialectImpl implements Dialect {
         StringBuilder buf,
         String value)
     {
-        Util.singleQuoteString(value, buf);
+        stringLiteralStyle.quote(buf, value);
     }
 
     public void quoteNumericLiteral(

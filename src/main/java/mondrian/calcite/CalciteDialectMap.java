@@ -9,6 +9,8 @@
 */
 package mondrian.calcite;
 
+import mondrian.spi.impl.StringLiteralStyle;
+
 import org.apache.calcite.sql.SqlDialect;
 import org.apache.calcite.sql.SqlDialectFactory;
 import org.apache.calcite.sql.SqlDialectFactoryImpl;
@@ -106,7 +108,8 @@ public final class CalciteDialectMap {
                 if (autoDetected != null
                     && !(autoDetected instanceof AnsiSqlDialect))
                 {
-                    dialect = forceQuoting(autoDetected);
+                    dialect = forceQuoting(
+                        autoDetected, StringLiteralStyle.of(product, conn));
                 }
             }
             if (dialect == null && WARNED_PRODUCTS.add(product)) {
@@ -153,7 +156,10 @@ public final class CalciteDialectMap {
      * is sufficient. Add a hand-curated entry in {@link #forProductNameOrNull}
      * above for any database that needs richer dialect-specific unparse.
      */
-    private static SqlDialect forceQuoting(SqlDialect base) {
+    private static SqlDialect forceQuoting(
+        SqlDialect base,
+        StringLiteralStyle style)
+    {
         SqlDialect.Context ctx = SqlDialect.EMPTY_CONTEXT
             .withDatabaseProduct(base.getDatabaseProduct())
             .withNullCollation(base.getNullCollation())
@@ -164,6 +170,17 @@ public final class CalciteDialectMap {
             @Override
             protected boolean identifierNeedsQuote(String val) {
                 return true;
+            }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(style, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
             }
         };
     }
@@ -211,12 +228,12 @@ public final class CalciteDialectMap {
                     // a safe fallback that won't crash downstream
                     // SQL emission. AnsiSqlDialect with forced
                     // quoting matches what forDataSource returns.
-                    return forceQuoting(AnsiSqlDialect.DEFAULT);
+                    return forceQuoting(AnsiSqlDialect.DEFAULT, styleOf(md));
                 }
                 if (auto == null || auto instanceof AnsiSqlDialect) {
-                    return forceQuoting(AnsiSqlDialect.DEFAULT);
+                    return forceQuoting(AnsiSqlDialect.DEFAULT, styleOf(md));
                 }
-                return forceQuoting(auto);
+                return forceQuoting(auto, styleOf(md));
             }
         };
 
@@ -255,7 +272,7 @@ public final class CalciteDialectMap {
             return QUOTING_HSQLDB;
         }
         if (p.contains("postgres")) {
-            return PostgresqlSqlDialect.DEFAULT;
+            return POSTGRESQL;
         }
         if (p.contains("duckdb")) {
             return QUOTING_DUCKDB;
@@ -322,6 +339,51 @@ public final class CalciteDialectMap {
         return null;
     }
 
+    private static StringLiteralStyle styleOf(DatabaseMetaData md) {
+        try {
+            return StringLiteralStyle.of(
+                md.getDatabaseProductName(), md.getConnection());
+        } catch (SQLException e) {
+            return StringLiteralStyle.DOUBLED;
+        }
+    }
+
+    /**
+     * Writes a string literal, unless Calcite's own way is right for the
+     * database. Calcite escapes the quote and nothing else, and has a form
+     * {@code u&'...'} for other than ASCII that only some databases know.
+     */
+    private static boolean writeString(
+        StringLiteralStyle style,
+        StringBuilder buf,
+        String val)
+    {
+        if (style == StringLiteralStyle.STANDARD
+            || style == StringLiteralStyle.POSTGRES
+            && !(val.indexOf('\\') >= 0
+                 && val.chars().allMatch(c -> c < 128)))
+        {
+            return false;
+        }
+        style.quote(buf, val);
+        return true;
+    }
+
+    /** PostgreSQL, whatever {@code standard_conforming_strings} says. */
+    private static final SqlDialect POSTGRESQL =
+        new PostgresqlSqlDialect(PostgresqlSqlDialect.DEFAULT_CONTEXT) {
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.POSTGRES, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
+            }
+        };
+
     /**
      * HSQLDB dialect whose {@code identifierNeedsQuote} returns true for
      * every identifier, so unparsed SQL matches the case-sensitive
@@ -368,6 +430,17 @@ public final class CalciteDialectMap {
             protected boolean identifierNeedsQuote(String val) {
                 return true;
             }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.DOUBLED, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
+            }
         };
 
     /** H2 dialect with force-quoting, preserving {@code DatabaseProduct.H2}
@@ -398,6 +471,17 @@ public final class CalciteDialectMap {
             protected boolean identifierNeedsQuote(String val) {
                 return true;
             }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.DOUBLED, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
+            }
         };
 
     /** Apache Hive — auto-detect misses the "Apache Hive" product name. */
@@ -409,6 +493,17 @@ public final class CalciteDialectMap {
             @Override
             protected boolean identifierNeedsQuote(String val) {
                 return true;
+            }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.BACKSLASH, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
             }
         };
 
@@ -449,6 +544,17 @@ public final class CalciteDialectMap {
             protected boolean identifierNeedsQuote(String val) {
                 return true;
             }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.BACKSLASH, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
+            }
         };
 
     /** Apache Phoenix — driver returns "Apache Phoenix"; Calcite's
@@ -461,6 +567,17 @@ public final class CalciteDialectMap {
             @Override
             protected boolean identifierNeedsQuote(String val) {
                 return true;
+            }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.DOUBLED, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
             }
         };
 
@@ -493,6 +610,17 @@ public final class CalciteDialectMap {
             @Override
             protected boolean identifierNeedsQuote(String val) {
                 return true;
+            }
+
+            @Override
+            public void quoteStringLiteral(
+                StringBuilder buf,
+                String charsetName,
+                String val)
+            {
+                if (!writeString(StringLiteralStyle.BACKSLASH, buf, val)) {
+                    super.quoteStringLiteral(buf, charsetName, val);
+                }
             }
         };
 }
