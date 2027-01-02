@@ -124,8 +124,8 @@ jobs:
           java-version: "21"
           # Writes settings.xml with the id `github`, used below.
           server-id: github
-          server-username: GITHUB_ACTOR
-          server-password: GITHUB_TOKEN
+          server-username-env-var: GITHUB_ACTOR
+          server-password-env-var: GITHUB_TOKEN
 
       - name: Publish
         env:
