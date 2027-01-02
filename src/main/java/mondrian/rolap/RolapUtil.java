@@ -18,7 +18,7 @@ import mondrian.olap.fun.FunUtil;
 import mondrian.resource.MondrianResource;
 import mondrian.server.*;
 import mondrian.spi.Dialect;
-import mondrian.util.ClassResolver;
+import mondrian.util.SchemaClasses;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -432,7 +432,7 @@ public class RolapUtil {
             String jdbcDriver = tok.nextToken();
             if (loadedDrivers.add(jdbcDriver)) {
                 try {
-                    ClassResolver.INSTANCE.forName(jdbcDriver, true);
+                    SchemaClasses.load(jdbcDriver, java.sql.Driver.class);
                     LOGGER.info(
                         "Mondrian: JDBC driver "
                         + jdbcDriver + " loaded successfully");
@@ -440,6 +440,10 @@ public class RolapUtil {
                     LOGGER.warn(
                         "Mondrian: Warning: JDBC driver "
                         + jdbcDriver + " not found");
+                } catch (ClassCastException e) {
+                    LOGGER.warn(
+                        "Mondrian: Warning: "
+                        + jdbcDriver + " is not a JDBC driver");
                 }
             }
         }

@@ -11,6 +11,7 @@ package mondrian.spi.impl;
 
 import mondrian.olap.Util;
 import mondrian.spi.VirtualFileHandler;
+import mondrian.util.SchemaClasses;
 
 import org.apache.commons.vfs2.*;
 
@@ -28,6 +29,7 @@ public class ApacheVfs2VirtualFileHandler implements VirtualFileHandler {
     public InputStream readVirtualFile(String url)
         throws FileSystemException
     {
+        SchemaClasses.checkScheme(url);
         // Treat catalogUrl as an Apache VFS (Virtual File System) URL.
         // VFS handles all of the usual protocols (http:, file:)
         // and then some.

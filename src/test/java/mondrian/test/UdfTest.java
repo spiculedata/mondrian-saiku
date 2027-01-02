@@ -906,6 +906,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = udfTestContext(
             "<UserDefinedFunction name='StringMult'>\n"
             + "  <Script language='JavaScript'>\n"
@@ -951,6 +952,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = udfTestContext(
             "<UserDefinedFunction name='Factorial'>\n"
             + "  <Script language='JavaScript'><![CDATA[\n"
@@ -983,6 +985,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = udfTestContext(
             "<UserDefinedFunction name='Factorial'>\n"
             + "  <Script language='JavaScript'><![CDATA[\n"
@@ -1071,6 +1074,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = measureTestContext(
             "<Measure name='Unit Sales Foo Bar' column='unit_sales'\n"
             + "    aggregator='sum' formatString='Standard'>\n"
@@ -1158,6 +1162,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = calcMemberTestContext(
             "<CalculatedMember\n"
             + "  name='Unit Sales Foo Bar'\n"
@@ -1233,6 +1238,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = TestContext.instance().legacy().createSubstitutingCube(
             "Sales",
             "  <Dimension name='Promotion Media2' foreignKey='promotion_id'>\n"
@@ -1326,6 +1332,7 @@ public class UdfTest extends FoodMartTestCase {
         if (!Util.haveScripting()) {
             return;
         }
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         TestContext tc = TestContext.instance().legacy().createSubstitutingCube(
             "Sales",
             "<Dimension name='Promotions2' foreignKey='promotion_id'>\n"

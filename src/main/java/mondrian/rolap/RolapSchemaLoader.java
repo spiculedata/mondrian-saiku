@@ -655,6 +655,8 @@ public class RolapSchemaLoader {
                         path = catalogDirUrl + path;
                     }
                     try {
+                        SchemaClasses.checkInsideCatalogDir(
+                            path, catalogDirUrl);
                         final InputStream inputStream =
                             Util.readVirtualFile(path);
                         final Properties properties = new Properties();
@@ -5098,7 +5100,7 @@ public class RolapSchemaLoader {
         // Lookup class.
         try {
             final Class<?> clazz =
-                ClassResolver.INSTANCE.forName(className, true);
+                SchemaClasses.load(className, Role.class, RoleGenerator.class);
             Object o = clazz.newInstance();
 
             if (o instanceof Role) {
@@ -6033,7 +6035,7 @@ public class RolapSchemaLoader {
                 "Must not specify both className attribute and Script element");
         }
         if (className != null) {
-            return ClassResolver.INSTANCE.<T>instantiateSafe(className);
+            return SchemaClasses.instantiate(className, iface);
         }
         if (iface == CellFormatter.class) {
             return iface.cast(Scripts.cellFormatter(script));

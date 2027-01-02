@@ -164,6 +164,7 @@ public class I18nTest extends FoodMartTestCase {
 
     /** Unit test for captions and descriptions loaded from resource file. */
     public void testFileMissing() throws SQLException {
+        propSaver.set(propSaver.props.SchemaAllowAnyTranslationPath, true);
         getTestContext()
             .insertCube(
                 "<Localization>\n"
@@ -184,6 +185,7 @@ public class I18nTest extends FoodMartTestCase {
 
     /** Unit test for captions and descriptions loaded from resource file. */
     public void testFromFile() throws SQLException {
+        propSaver.set(propSaver.props.SchemaAllowAnyTranslationPath, true);
         final OlapConnection olapConnection =
             getTestContext()
                 .insertCube(

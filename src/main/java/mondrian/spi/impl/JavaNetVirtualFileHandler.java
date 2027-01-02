@@ -10,6 +10,7 @@
 package mondrian.spi.impl;
 
 import mondrian.spi.VirtualFileHandler;
+import mondrian.util.SchemaClasses;
 
 import java.io.*;
 import java.net.URL;
@@ -22,6 +23,7 @@ import java.net.URL;
  */
 public class JavaNetVirtualFileHandler implements VirtualFileHandler {
     public InputStream readVirtualFile(String url) throws IOException {
+        SchemaClasses.checkScheme(url);
         return new URL(url).openStream();
     }
 }

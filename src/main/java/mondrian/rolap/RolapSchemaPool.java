@@ -300,7 +300,8 @@ class RolapSchemaPool {
         }
         try {
             final DynamicSchemaProcessor dynProc =
-                ClassResolver.INSTANCE.instantiateSafe(dynProcName);
+                SchemaClasses.instantiate(
+                    dynProcName, DynamicSchemaProcessor.class);
             return dynProc.processSchema(catalogUrl, connectInfo);
         } catch (Exception e) {
             throw Util.newError(

@@ -542,8 +542,9 @@ public class RolapSchema extends OlapElementBase implements Schema {
         if (className != null) {
             // Lookup class.
             try {
-                final Class<UserDefinedFunction> klass =
-                    ClassResolver.INSTANCE.forName(className, true);
+                final Class<? extends UserDefinedFunction> klass =
+                    SchemaClasses.load(className, UserDefinedFunction.class)
+                        .asSubclass(UserDefinedFunction.class);
 
                 // Instantiate UDF by calling correct constructor.
                 udfFactory = new UdfResolver.ClassUdfFactory(klass, name);
@@ -551,6 +552,11 @@ public class RolapSchema extends OlapElementBase implements Schema {
                 throw MondrianResource.instance().UdfClassNotFound.ex(
                     name,
                     className);
+            } catch (ClassCastException e) {
+                throw MondrianResource.instance().UdfClassWrongIface.ex(
+                    name,
+                    className,
+                    UserDefinedFunction.class.getName());
             }
         } else {
             udfFactory = new UdfResolver.UdfFactory() {
@@ -626,9 +632,10 @@ public class RolapSchema extends OlapElementBase implements Schema {
             Exception e2;
             try {
                 Properties properties = null;
-                Class<?> clazz = ClassResolver.INSTANCE.forName(
+                Class<?> clazz = SchemaClasses.load(
                     memberReaderClass,
-                    true);
+                    MemberSource.class,
+                    MemberReader.class);
                 Constructor<?> constructor = clazz.getConstructor(
                     RolapHierarchy.class,
                     Properties.class);

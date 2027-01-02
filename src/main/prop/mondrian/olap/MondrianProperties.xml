@@ -1446,4 +1446,48 @@ log4j.configuration=file:log4j.properties</code></blockquote>
         </Description>
         <Type>String</Type>
     </PropertyDefinition>
+    <PropertyDefinition>
+        <Name>SchemaAllowedClasses</Name>
+        <Path>mondrian.schema.allowedClasses</Path>
+        <Description>
+<p>Comma-separated list of the classes that a schema or a connect string may
+name: class names, or packages such as <code>com.example.*</code>. Classes of
+Mondrian itself are always allowed. Empty (the default) allows every class that
+implements the interface needed at that place.</p>
+        </Description>
+        <Type>String</Type>
+        <Default></Default>
+    </PropertyDefinition>
+    <PropertyDefinition>
+        <Name>SchemaAllowScripts</Name>
+        <Path>mondrian.schema.allowScripts</Path>
+        <Description>
+<p>Whether a schema may contain <code>&lt;Script&gt;</code> elements. A script
+runs with all rights of this process. Off by default.</p>
+        </Description>
+        <Type>boolean</Type>
+        <Default>false</Default>
+    </PropertyDefinition>
+    <PropertyDefinition>
+        <Name>SchemaAllowedSchemes</Name>
+        <Path>mondrian.schema.allowedSchemes</Path>
+        <Description>
+<p>Comma-separated list of the URL schemes from which catalogs and other files
+named by a schema or a connect string are read. Plain paths are always allowed.
+For a catalog on a web server, add <code>http,https</code>. Applies to the
+virtual file handlers that come with Mondrian.</p>
+        </Description>
+        <Type>String</Type>
+        <Default>file,res,classpath,ram</Default>
+    </PropertyDefinition>
+    <PropertyDefinition>
+        <Name>SchemaAllowAnyTranslationPath</Name>
+        <Path>mondrian.schema.allowAnyTranslationPath</Path>
+        <Description>
+<p>Whether the path of a <code>&lt;Translation&gt;</code> may lead outside the
+directory of the catalog. Off by default.</p>
+        </Description>
+        <Type>boolean</Type>
+        <Default>false</Default>
+    </PropertyDefinition>
 </PropertyDefinitions>

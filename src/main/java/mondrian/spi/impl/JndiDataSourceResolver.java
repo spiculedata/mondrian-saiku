@@ -10,6 +10,7 @@
 package mondrian.spi.impl;
 
 import mondrian.spi.DataSourceResolver;
+import mondrian.util.SchemaClasses;
 
 import javax.naming.InitialContext;
 import javax.naming.NamingException;
@@ -29,6 +30,7 @@ public class JndiDataSourceResolver implements DataSourceResolver {
     }
 
     public DataSource lookup(String dataSourceName) throws NamingException {
+        SchemaClasses.checkJndiName(dataSourceName);
         return (DataSource) new InitialContext().lookup(dataSourceName);
     }
 }
