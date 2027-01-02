@@ -5584,10 +5584,15 @@ public class RolapSchemaLoader {
 
         // Check the members individually, and generate SQL.
         final Set<String> fqNames = new LinkedHashSet<String>();
+        final List<Map<String, String>> formatters =
+            new ArrayList<Map<String, String>>();
         for (int i = 0; i < xmlCalcMembers.size(); i++) {
+            final Map<String, String> formatter =
+                new LinkedHashMap<String, String>();
+            formatters.add(formatter);
             preCalcMember(
                 xmlCalcMembers, calculatedMemberList, i, buf, cube, errOnDups,
-                fqNames);
+                fqNames, formatter);
         }
 
         // Check the named sets individually (for uniqueness) and generate SQL.
@@ -5613,6 +5618,12 @@ public class RolapSchemaLoader {
                     public Query execute() {
                         final Query queryExp = conn.parseQuery(queryString);
                         queryExp.resolve();
+                        for (int i = 0; i < formatters.size(); i++) {
+                            addFormatter(
+                                conn,
+                                queryExp.getFormulas()[i],
+                                formatters.get(i));
+                        }
                         return queryExp;
                     }
                 }
@@ -5621,6 +5632,27 @@ public class RolapSchemaLoader {
             throw MondrianResource.instance().UnknownNamedSetHasBadFormula.ex(
                 cube.getName(), e);
         }
+    }
+
+    /**
+     * Gives a calculated member the formatter that the schema names. It is not
+     * part of the generated MDX, because MDX may not name a class or a script.
+     */
+    private static void addFormatter(
+        RolapConnection conn,
+        Formula formula,
+        Map<String, String> formatter)
+    {
+        if (formatter.isEmpty()) {
+            return;
+        }
+        final List<MemberProperty> list = new ArrayList<MemberProperty>();
+        for (Map.Entry<String, String> entry : formatter.entrySet()) {
+            list.add(
+                new MemberProperty(
+                    entry.getKey(), conn.parseExpression(entry.getValue())));
+        }
+        formula.addFormatter(list);
     }
 
     private void postNamedSet(
@@ -5722,7 +5754,8 @@ public class RolapSchemaLoader {
         StringBuilder buf,
         RolapCube cube,
         boolean errOnDup,
-        Set<String> fqNames)
+        Set<String> fqNames,
+        Map<String, String> formatter)
     {
         MondrianDef.CalculatedMember xmlCalcMember = xmlCalcMembers.get(j);
 
@@ -5883,6 +5916,13 @@ public class RolapSchemaLoader {
         for (int i = 0; i < propNames.size(); i++) {
             String name = propNames.get(i);
             String expr = propExprs.get(i);
+            if (name.equals(Property.CELL_FORMATTER.name)
+                || name.equals(Property.CELL_FORMATTER_SCRIPT.name)
+                || name.equals(Property.CELL_FORMATTER_SCRIPT_LANGUAGE.name))
+            {
+                formatter.put(name, expr);
+                continue;
+            }
             buf.append(",").append(Util.nl);
             expr = removeSurroundingQuotesIfNumericProperty(name, expr);
             buf.append(name).append(" = ").append(expr);

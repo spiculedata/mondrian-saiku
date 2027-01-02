@@ -384,6 +384,17 @@ public class RolapHierarchy extends HierarchyBase {
         }
 
         public synchronized void setProperty(Property property, Object value) {
+            if ((property == Property.CELL_FORMATTER
+                 || property == Property.CELL_FORMATTER_SCRIPT)
+                && !getFormula().isFromSchema())
+            {
+                // A formatter is a class or a script. Only the schema may
+                // name one.
+                throw Util.newError(
+                    "Property " + property.getName()
+                    + " of member '" + getUniqueName()
+                    + "' can only be set in the schema");
+            }
             if (property == Property.CELL_FORMATTER) {
                 String cellFormatterClass = (String) value;
                 try {
