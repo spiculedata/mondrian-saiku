@@ -9854,7 +9854,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <HIERARCHY_UNIQUE_NAME>[Customers].[Customers]</HIERARCHY_UNIQUE_NAME>
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[City]</LEVEL_UNIQUE_NAME>
                         <LEVEL_NUMBER>3</LEVEL_NUMBER>
-                        <MEMBER_ORDINAL>84</MEMBER_ORDINAL>
+                        <MEMBER_ORDINAL>48</MEMBER_ORDINAL>
                         <MEMBER_NAME>Portland</MEMBER_NAME>
                         <MEMBER_UNIQUE_NAME>[Customers].[Customers].[USA].[OR].[Portland]</MEMBER_UNIQUE_NAME>
                         <MEMBER_TYPE>1</MEMBER_TYPE>
@@ -10032,7 +10032,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <HIERARCHY_UNIQUE_NAME>[Customers].[Customers]</HIERARCHY_UNIQUE_NAME>
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[State Province]</LEVEL_UNIQUE_NAME>
                         <LEVEL_NUMBER>2</LEVEL_NUMBER>
-                        <MEMBER_ORDINAL>16</MEMBER_ORDINAL>
+                        <MEMBER_ORDINAL>4</MEMBER_ORDINAL>
                         <MEMBER_NAME>WA</MEMBER_NAME>
                         <MEMBER_UNIQUE_NAME>[Customers].[Customers].[USA].[WA]</MEMBER_UNIQUE_NAME>
                         <MEMBER_TYPE>1</MEMBER_TYPE>
