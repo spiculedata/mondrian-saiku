@@ -13,6 +13,8 @@ import mondrian.spi.*;
 
 import java.lang.ref.SoftReference;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -22,13 +24,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * <p>Segments are held via soft references, so the garbage collector can remove
  * them if it sees fit.</p>
  *
- * <p>Not thread safe.</p>
+ * <p>Thread safe: queries put and get segments while the threads of the cache
+ * manager remove others.</p>
  *
  * @author Julian Hyde
  */
 public class MemorySegmentCache implements SegmentCache {
-    private final Map<SegmentHeader, SoftReference<SegmentBody>> map =
-        new HashMap<SegmentHeader, SoftReference<SegmentBody>>();
+    private final ConcurrentMap<SegmentHeader, SoftReference<SegmentBody>> map =
+        new ConcurrentHashMap<SegmentHeader, SoftReference<SegmentBody>>();
 
     private final List<SegmentCacheListener> listeners =
         new CopyOnWriteArrayList<SegmentCacheListener>();
@@ -40,7 +43,7 @@ public class MemorySegmentCache implements SegmentCache {
         }
         final SegmentBody body = ref.get();
         if (body == null) {
-            map.remove(header);
+            map.remove(header, ref);
         }
         return body;
     }
@@ -52,7 +55,7 @@ public class MemorySegmentCache implements SegmentCache {
         }
         final SegmentBody body = ref.get();
         if (body == null) {
-            map.remove(header);
+            map.remove(header, ref);
             return false;
         }
         return true;

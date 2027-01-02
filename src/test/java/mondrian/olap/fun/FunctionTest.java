@@ -6430,9 +6430,9 @@ public class FunctionTest extends FoodMartTestCase {
         // Error if length<0
         assertExprReturns("String(0, 'x')", ""); // SSAS agrees
         assertExprThrows(
-            "String(-1, 'x')", "NegativeArraySizeException"); // SSAS agrees
+            "String(-1, 'x')", "must be non-negative"); // SSAS agrees
         assertExprThrows(
-            "String(-200, 'x')", "NegativeArraySizeException"); // SSAS agrees
+            "String(-200, 'x')", "must be non-negative"); // SSAS agrees
     }
 
     public void testStringConcat() {

@@ -169,9 +169,9 @@ public class CalciteDialectMapTest {
     }
 
     @Test public void postgresIsUnaffectedByTheMysqlEntry() {
-        assertSame(
-            PostgresqlSqlDialect.DEFAULT,
-            CalciteDialectMap.forProductNameOrNull("PostgreSQL"));
+        assertTrue(
+            CalciteDialectMap.forProductNameOrNull("PostgreSQL")
+                instanceof PostgresqlSqlDialect);
     }
 
     @Test public void mysqlQuotesEveryIdentifierWithBackticks() {

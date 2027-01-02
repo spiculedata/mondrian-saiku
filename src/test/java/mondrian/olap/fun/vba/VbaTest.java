@@ -1315,7 +1315,7 @@ public class VbaTest extends TestCase {
             String s = Vba.space(-2);
             fail("expected error, got " + s);
         } catch (RuntimeException e) {
-            assertMessage(e, "NegativeArraySizeException");
+            assertMessage(e, "must be non-negative");
         }
     }
 
@@ -1326,7 +1326,7 @@ public class VbaTest extends TestCase {
             String s = Vba.string(-2, 'z');
             fail("expected error, got " + s);
         } catch (RuntimeException e) {
-            assertMessage(e, "NegativeArraySizeException");
+            assertMessage(e, "must be non-negative");
         }
         assertEquals("", Vba.string(100, '\0'));
     }

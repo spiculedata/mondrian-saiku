@@ -655,6 +655,8 @@ public class RolapSchemaLoader {
                         path = catalogDirUrl + path;
                     }
                     try {
+                        SchemaClasses.checkInsideCatalogDir(
+                            path, catalogDirUrl);
                         final InputStream inputStream =
                             Util.readVirtualFile(path);
                         final Properties properties = new Properties();
@@ -5098,7 +5100,7 @@ public class RolapSchemaLoader {
         // Lookup class.
         try {
             final Class<?> clazz =
-                ClassResolver.INSTANCE.forName(className, true);
+                SchemaClasses.load(className, Role.class, RoleGenerator.class);
             Object o = clazz.newInstance();
 
             if (o instanceof Role) {
@@ -5260,7 +5262,54 @@ public class RolapSchemaLoader {
             }
         }
         role.makeImmutable();
+        warnOfUnsecuredMeasureGroups(role);
         return new RolapSchema.ConstantRoleFactory(role);
+    }
+
+    /**
+     * A predicate grant holds for one measure group of one cube. Warns if the
+     * role can reach the same fact table through another.
+     */
+    private void warnOfUnsecuredMeasureGroups(RoleImpl role) {
+        if (!role.hasPredicateGrants()) {
+            return;
+        }
+        final Set<String> securedTables = new HashSet<String>();
+        for (boolean warn : new boolean[] {false, true}) {
+            for (Cube cube : schema.getCubes()) {
+                if (!(cube instanceof RolapCube)
+                    || role.getAccess(cube) == Access.NONE)
+                {
+                    continue;
+                }
+                for (RolapMeasureGroup measureGroup
+                    : ((RolapCube) cube).getMeasureGroups())
+                {
+                    final RolapSchema.PhysRelation fact =
+                        measureGroup.getFactRelation();
+                    if (!(fact instanceof RolapSchema.PhysTable)) {
+                        continue;
+                    }
+                    final String table = ((RolapSchema.PhysTable) fact).name;
+                    final boolean secured =
+                        !role.getPredicateGrants(
+                            predicateGrantKey(
+                                cube.getName(), measureGroup.getName()))
+                            .isEmpty();
+                    if (!warn) {
+                        if (secured) {
+                            securedTables.add(table);
+                        }
+                    } else if (!secured && securedTables.contains(table)) {
+                        LOGGER.warn(
+                            "A role has a <PredicateGrant> on fact table '"
+                            + table + "', but not in measure group '"
+                            + measureGroup.getName() + "' of cube '"
+                            + cube.getName() + "', where it sees all rows");
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -5582,10 +5631,15 @@ public class RolapSchemaLoader {
 
         // Check the members individually, and generate SQL.
         final Set<String> fqNames = new LinkedHashSet<String>();
+        final List<Map<String, String>> formatters =
+            new ArrayList<Map<String, String>>();
         for (int i = 0; i < xmlCalcMembers.size(); i++) {
+            final Map<String, String> formatter =
+                new LinkedHashMap<String, String>();
+            formatters.add(formatter);
             preCalcMember(
                 xmlCalcMembers, calculatedMemberList, i, buf, cube, errOnDups,
-                fqNames);
+                fqNames, formatter);
         }
 
         // Check the named sets individually (for uniqueness) and generate SQL.
@@ -5611,6 +5665,12 @@ public class RolapSchemaLoader {
                     public Query execute() {
                         final Query queryExp = conn.parseQuery(queryString);
                         queryExp.resolve();
+                        for (int i = 0; i < formatters.size(); i++) {
+                            addFormatter(
+                                conn,
+                                queryExp.getFormulas()[i],
+                                formatters.get(i));
+                        }
                         return queryExp;
                     }
                 }
@@ -5619,6 +5679,27 @@ public class RolapSchemaLoader {
             throw MondrianResource.instance().UnknownNamedSetHasBadFormula.ex(
                 cube.getName(), e);
         }
+    }
+
+    /**
+     * Gives a calculated member the formatter that the schema names. It is not
+     * part of the generated MDX, because MDX may not name a class or a script.
+     */
+    private static void addFormatter(
+        RolapConnection conn,
+        Formula formula,
+        Map<String, String> formatter)
+    {
+        if (formatter.isEmpty()) {
+            return;
+        }
+        final List<MemberProperty> list = new ArrayList<MemberProperty>();
+        for (Map.Entry<String, String> entry : formatter.entrySet()) {
+            list.add(
+                new MemberProperty(
+                    entry.getKey(), conn.parseExpression(entry.getValue())));
+        }
+        formula.addFormatter(list);
     }
 
     private void postNamedSet(
@@ -5720,7 +5801,8 @@ public class RolapSchemaLoader {
         StringBuilder buf,
         RolapCube cube,
         boolean errOnDup,
-        Set<String> fqNames)
+        Set<String> fqNames,
+        Map<String, String> formatter)
     {
         MondrianDef.CalculatedMember xmlCalcMember = xmlCalcMembers.get(j);
 
@@ -5881,6 +5963,13 @@ public class RolapSchemaLoader {
         for (int i = 0; i < propNames.size(); i++) {
             String name = propNames.get(i);
             String expr = propExprs.get(i);
+            if (name.equals(Property.CELL_FORMATTER.name)
+                || name.equals(Property.CELL_FORMATTER_SCRIPT.name)
+                || name.equals(Property.CELL_FORMATTER_SCRIPT_LANGUAGE.name))
+            {
+                formatter.put(name, expr);
+                continue;
+            }
             buf.append(",").append(Util.nl);
             expr = removeSurroundingQuotesIfNumericProperty(name, expr);
             buf.append(name).append(" = ").append(expr);
@@ -6033,7 +6122,7 @@ public class RolapSchemaLoader {
                 "Must not specify both className attribute and Script element");
         }
         if (className != null) {
-            return ClassResolver.INSTANCE.<T>instantiateSafe(className);
+            return SchemaClasses.instantiate(className, iface);
         }
         if (iface == CellFormatter.class) {
             return iface.cast(Scripts.cellFormatter(script));

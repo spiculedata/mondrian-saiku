@@ -87,7 +87,8 @@ public class RolapSchema extends OlapElementBase implements Schema {
      */
     final Role rootRole;
 
-    ByteString md5Bytes;
+    private final ByteString checksum;
+    private final ByteString contentChecksum;
 
     /**
      * A schema's aggregation information
@@ -188,7 +189,11 @@ public class RolapSchema extends OlapElementBase implements Schema {
         this.id = Util.generateUuidString();
         this.key = key;
         this.locales = locales;
-        this.md5Bytes = md5Bytes;
+        this.contentChecksum = md5Bytes;
+        this.checksum =
+            md5Bytes == null || key == null
+                ? md5Bytes
+                : key.checksum(md5Bytes);
         if (useContentChecksum && md5Bytes == null) {
             throw new AssertionError();
         }
@@ -542,8 +547,9 @@ public class RolapSchema extends OlapElementBase implements Schema {
         if (className != null) {
             // Lookup class.
             try {
-                final Class<UserDefinedFunction> klass =
-                    ClassResolver.INSTANCE.forName(className, true);
+                final Class<? extends UserDefinedFunction> klass =
+                    SchemaClasses.load(className, UserDefinedFunction.class)
+                        .asSubclass(UserDefinedFunction.class);
 
                 // Instantiate UDF by calling correct constructor.
                 udfFactory = new UdfResolver.ClassUdfFactory(klass, name);
@@ -551,6 +557,11 @@ public class RolapSchema extends OlapElementBase implements Schema {
                 throw MondrianResource.instance().UdfClassNotFound.ex(
                     name,
                     className);
+            } catch (ClassCastException e) {
+                throw MondrianResource.instance().UdfClassWrongIface.ex(
+                    name,
+                    className,
+                    UserDefinedFunction.class.getName());
             }
         } else {
             udfFactory = new UdfResolver.UdfFactory() {
@@ -626,9 +637,10 @@ public class RolapSchema extends OlapElementBase implements Schema {
             Exception e2;
             try {
                 Properties properties = null;
-                Class<?> clazz = ClassResolver.INSTANCE.forName(
+                Class<?> clazz = SchemaClasses.load(
                     memberReaderClass,
-                    true);
+                    MemberSource.class,
+                    MemberReader.class);
                 Constructor<?> constructor = clazz.getConstructor(
                     RolapHierarchy.class,
                     Properties.class);
@@ -690,14 +702,23 @@ public class RolapSchema extends OlapElementBase implements Schema {
     }
 
     /**
-     * Returns the checksum of this schema. Returns
-     * <code>null</code> if {@link RolapConnectionProperties#UseContentChecksum}
-     * is set to false.
+     * Returns the checksum of this schema: of its content, and of the database
+     * and database user that it is used with. Two schemas with the same
+     * checksum share cells, so the same content on another database has
+     * another checksum.
      *
-     * @return MD5 checksum of this schema
+     * @return Checksum of this schema, or null if its content has none
      */
     public ByteString getChecksum() {
-        return md5Bytes;
+        return checksum;
+    }
+
+    /**
+     * Returns the checksum of the content of this schema only. For caches whose
+     * key has the database and its user as well.
+     */
+    public ByteString getContentChecksum() {
+        return contentChecksum;
     }
 
     /**

@@ -225,7 +225,7 @@ public final class CalcitePlannerCache {
         if (rolapSchema == null) {
             return "";
         }
-        final Object checksum = rolapSchema.getChecksum();
+        final Object checksum = rolapSchema.getContentChecksum();
         return checksum == null
             ? "schema@" + System.identityHashCode(rolapSchema)
             : checksum.toString();
@@ -263,6 +263,11 @@ public final class CalcitePlannerCache {
     /** Test seam: how many planners are currently cached. */
     public static int size() {
         return CACHE.size();
+    }
+
+    /** Masks passwords and the like in a JDBC URL. */
+    public static String redact(String url) {
+        return Key.redactJdbcUrl(url);
     }
 
     /**

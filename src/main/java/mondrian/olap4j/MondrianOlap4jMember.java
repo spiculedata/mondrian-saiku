@@ -189,7 +189,26 @@ class MondrianOlap4jMember
     }
 
     public Object getPropertyValue(Property property) {
-        return member.getPropertyValue(asd(property));
+        final mondrian.olap.Property property1 = asd(property);
+        if (property1 == mondrian.olap.Property.CHILDREN_CARDINALITY
+            && !member.isCalculated())
+        {
+            // Count what the user can see.
+            final MondrianOlap4jConnection connection =
+                olap4jSchema.olap4jCatalog.olap4jDatabaseMetaData
+                    .olap4jConnection;
+            try {
+                if (connection.getMondrianConnection().getRole()
+                        .getAccess(member.getHierarchy())
+                    != mondrian.olap.Access.ALL)
+                {
+                    return getChildMemberCount();
+                }
+            } catch (OlapException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return member.getPropertyValue(property1);
     }
 
     private mondrian.olap.Property asd(Property property) {

@@ -28,9 +28,11 @@ jobs:
     name: JaCoCo coverage baseline
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: "21"
           distribution: temurin
@@ -40,7 +42,7 @@ jobs:
           mvn -B -ntp -Dmaven.test.failure.ignore=true test
       - name: Upload JaCoCo report (HTML + XML + CSV)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacoco-coverage-report
           path: target/site/jacoco/
@@ -48,7 +50,7 @@ jobs:
           retention-days: 30
       - name: Upload jacoco.exec on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jacoco-exec
           path: target/jacoco.exec

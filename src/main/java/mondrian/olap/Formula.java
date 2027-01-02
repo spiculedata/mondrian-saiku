@@ -28,7 +28,7 @@ public class Formula extends QueryPart {
     /** defining expression */
     private Exp exp;
     // properties/solve order of member
-    private final MemberProperty[] memberProperties;
+    private MemberProperty[] memberProperties;
 
     /**
      * <code>true</code> is this is a member,
@@ -58,6 +58,8 @@ public class Formula extends QueryPart {
         this(true, id, exp, memberProperties, null, null);
     }
 
+    private boolean fromSchema;
+
     Formula(
         boolean isMember,
         Id id,
@@ -77,13 +79,38 @@ public class Formula extends QueryPart {
     }
 
     public Object clone() {
-        return new Formula(
+        final Formula formula = new Formula(
             isMember,
             id,
             exp.clone(),
             MemberProperty.cloneArray(memberProperties),
             mdxMember,
             mdxSet);
+        formula.fromSchema = fromSchema;
+        return formula;
+    }
+
+    /**
+     * Returns whether this formula comes from the schema. Only the schema
+     * loader says so; a query cannot.
+     */
+    public boolean isFromSchema() {
+        return fromSchema;
+    }
+
+    /**
+     * Gives the member its formatter. Called by the schema loader after the
+     * formula is resolved.
+     *
+     * @param formatter Properties that name a class or contain a script
+     */
+    public void addFormatter(List<MemberProperty> formatter) {
+        final List<MemberProperty> list =
+            new ArrayList<MemberProperty>(Arrays.asList(memberProperties));
+        list.addAll(formatter);
+        memberProperties = list.toArray(new MemberProperty[list.size()]);
+        fromSchema = true;
+        setMemberProperties(new ArrayList<MemberProperty>(formatter));
     }
 
     static Formula[] cloneArray(Formula[] x) {
@@ -128,34 +155,37 @@ public class Formula extends QueryPart {
                     Property.FORMAT_EXP, Util.unparse(formatExp));
             }
 
-            final List<MemberProperty> memberPropertyList =
-                new ArrayList<MemberProperty>(Arrays.asList(memberProperties));
+            setMemberProperties(
+                new ArrayList<MemberProperty>(
+                    Arrays.asList(memberProperties)));
+        }
+    }
 
-            // put CELL_FORMATTER_SCRIPT_LANGUAGE first, if it exists; we must
-            // see it before CELL_FORMATTER_SCRIPT.
-            for (int i = 0; i < memberPropertyList.size(); i++) {
-                MemberProperty memberProperty = memberPropertyList.get(i);
-                if (memberProperty.getName().equals(
-                        Property.CELL_FORMATTER_SCRIPT_LANGUAGE.name))
-                {
-                    memberPropertyList.remove(i);
-                    memberPropertyList.add(0, memberProperty);
-                }
+    private void setMemberProperties(List<MemberProperty> memberPropertyList) {
+        // put CELL_FORMATTER_SCRIPT_LANGUAGE first, if it exists; we must
+        // see it before CELL_FORMATTER_SCRIPT.
+        for (int i = 0; i < memberPropertyList.size(); i++) {
+            MemberProperty memberProperty = memberPropertyList.get(i);
+            if (memberProperty.getName().equals(
+                    Property.CELL_FORMATTER_SCRIPT_LANGUAGE.name))
+            {
+                memberPropertyList.remove(i);
+                memberPropertyList.add(0, memberProperty);
             }
+        }
 
-            // For each property of the formula, make it a property of the
-            // member.
-            for (MemberProperty memberProperty : memberPropertyList) {
-                if (Property.FORMAT_PROPERTIES.contains(
-                        memberProperty.getName()))
-                {
-                    continue; // we already dealt with format_string props
-                }
-                final Exp exp = memberProperty.getExp();
-                if (exp instanceof Literal) {
-                    String value = String.valueOf(((Literal) exp).getValue());
-                    mdxMember.setProperty(memberProperty.getName(), value);
-                }
+        // For each property of the formula, make it a property of the
+        // member.
+        for (MemberProperty memberProperty : memberPropertyList) {
+            if (Property.FORMAT_PROPERTIES.contains(
+                    memberProperty.getName()))
+            {
+                continue; // we already dealt with format_string props
+            }
+            final Exp exp = memberProperty.getExp();
+            if (exp instanceof Literal) {
+                String value = String.valueOf(((Literal) exp).getValue());
+                mdxMember.setProperty(memberProperty.getName(), value);
             }
         }
     }

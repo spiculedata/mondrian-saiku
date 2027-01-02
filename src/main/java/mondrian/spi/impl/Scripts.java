@@ -11,6 +11,7 @@ package mondrian.spi.impl;
 
 import mondrian.olap.Util;
 import mondrian.spi.*;
+import mondrian.util.SchemaClasses;
 
 /**
  * Provides implementations of a variety of SPIs using scripting.
@@ -24,6 +25,7 @@ public class Scripts {
         Class<T> iface,
         String script2)
     {
+        SchemaClasses.checkScriptAllowed();
         final String engineName = script.language.engineName;
         return Util.compileScript(iface, script2, engineName);
     }

@@ -3035,6 +3035,7 @@ public class AccessControlTest extends FoodMartTestCase {
     }
 
     public void testRoleGeneratorScript() {
+        propSaver.set(propSaver.props.SchemaAllowScripts, true);
         // #120: this test drives a <Script language='JavaScript'> role
         // generator. JDK 15 removed the bundled Nashorn engine, so on a
         // stock JDK 21 runner (no script-engine on the classpath) the query

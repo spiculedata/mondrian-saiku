@@ -535,6 +535,10 @@
     <text>Number of iterations exceeded limit of {0,number} </text>
 </exception>
 
+<exception id="600060" name="MatchLimitExceeded" className="mondrian.olap.ResourceLimitExceededException">
+    <text>Matching a string with a regular expression took longer than {0,number} milliseconds. Use a simpler expression</text>
+</exception>
+
 <!-- empty ,invalid Dimension -->
 
 <exception id="601010" name="InvalidHierarchyCondition" className="mondrian.olap.InvalidHierarchyException">

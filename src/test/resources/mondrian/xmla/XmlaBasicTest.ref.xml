@@ -9465,7 +9465,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[State Province]</LEVEL_UNIQUE_NAME>
                         <LEVEL_CAPTION>State Province</LEVEL_CAPTION>
                         <LEVEL_NUMBER>0</LEVEL_NUMBER>
-                        <LEVEL_CARDINALITY>13</LEVEL_CARDINALITY>
+                        <LEVEL_CARDINALITY>1</LEVEL_CARDINALITY>
                         <LEVEL_TYPE>0</LEVEL_TYPE>
                         <CUSTOM_ROLLUP_SETTINGS>0</CUSTOM_ROLLUP_SETTINGS>
                         <LEVEL_UNIQUE_SETTINGS>1</LEVEL_UNIQUE_SETTINGS>
@@ -9482,7 +9482,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[City]</LEVEL_UNIQUE_NAME>
                         <LEVEL_CAPTION>City</LEVEL_CAPTION>
                         <LEVEL_NUMBER>1</LEVEL_NUMBER>
-                        <LEVEL_CARDINALITY>109</LEVEL_CARDINALITY>
+                        <LEVEL_CARDINALITY>44</LEVEL_CARDINALITY>
                         <LEVEL_TYPE>0</LEVEL_TYPE>
                         <CUSTOM_ROLLUP_SETTINGS>0</CUSTOM_ROLLUP_SETTINGS>
                         <LEVEL_UNIQUE_SETTINGS>1</LEVEL_UNIQUE_SETTINGS>
@@ -9854,7 +9854,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <HIERARCHY_UNIQUE_NAME>[Customers].[Customers]</HIERARCHY_UNIQUE_NAME>
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[City]</LEVEL_UNIQUE_NAME>
                         <LEVEL_NUMBER>3</LEVEL_NUMBER>
-                        <MEMBER_ORDINAL>84</MEMBER_ORDINAL>
+                        <MEMBER_ORDINAL>48</MEMBER_ORDINAL>
                         <MEMBER_NAME>Portland</MEMBER_NAME>
                         <MEMBER_UNIQUE_NAME>[Customers].[Customers].[USA].[OR].[Portland]</MEMBER_UNIQUE_NAME>
                         <MEMBER_TYPE>1</MEMBER_TYPE>
@@ -10032,7 +10032,7 @@ xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/"
                         <HIERARCHY_UNIQUE_NAME>[Customers].[Customers]</HIERARCHY_UNIQUE_NAME>
                         <LEVEL_UNIQUE_NAME>[Customers].[Customers].[State Province]</LEVEL_UNIQUE_NAME>
                         <LEVEL_NUMBER>2</LEVEL_NUMBER>
-                        <MEMBER_ORDINAL>16</MEMBER_ORDINAL>
+                        <MEMBER_ORDINAL>4</MEMBER_ORDINAL>
                         <MEMBER_NAME>WA</MEMBER_NAME>
                         <MEMBER_UNIQUE_NAME>[Customers].[Customers].[USA].[WA]</MEMBER_UNIQUE_NAME>
                         <MEMBER_TYPE>1</MEMBER_TYPE>

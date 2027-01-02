@@ -160,7 +160,7 @@ class RolapSchemaPool {
             final ByteString md5Bytes =
                 new ByteString(Util.digestMd5(catalogStr));
             final SoftReference<RolapSchema> ref =
-                mapMd5ToSchema.get(md5Bytes);
+                mapMd5ToSchema.get(key.checksum(md5Bytes));
             if (LOGGER.isDebugEnabled()) {
                 LOGGER.debug(
                     "get(key=" + key
@@ -172,7 +172,7 @@ class RolapSchemaPool {
                 if (schema == null) {
                     // clear out the reference since schema is null
                     mapKeyToSchema.remove(key);
-                    mapMd5ToSchema.remove(md5Bytes);
+                    mapMd5ToSchema.remove(key.checksum(md5Bytes));
                 }
             }
 
@@ -231,7 +231,7 @@ class RolapSchemaPool {
         SoftReference<RolapSchema> ref =
             new SoftReference<RolapSchema>(schema);
         if (md5Bytes != null) {
-            mapMd5ToSchema.put(md5Bytes, ref);
+            mapMd5ToSchema.put(schema.getChecksum(), ref);
         }
         mapKeyToSchema.put(schema.key, ref);
 
@@ -300,7 +300,8 @@ class RolapSchemaPool {
         }
         try {
             final DynamicSchemaProcessor dynProc =
-                ClassResolver.INSTANCE.instantiateSafe(dynProcName);
+                SchemaClasses.instantiate(
+                    dynProcName, DynamicSchemaProcessor.class);
             return dynProc.processSchema(catalogUrl, connectInfo);
         } catch (Exception e) {
             throw Util.newError(

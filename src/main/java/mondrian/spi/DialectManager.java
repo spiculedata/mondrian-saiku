@@ -297,7 +297,7 @@ public abstract class DialectManager {
                 // Instantiate explicit dialect class.
                 try {
                     Class<? extends Dialect> dialectClass =
-                        ClassResolver.INSTANCE.forName(dialectClassName, true)
+                        SchemaClasses.load(dialectClassName, Dialect.class)
                             .asSubclass(Dialect.class);
                     factory = createFactoryForDialect(dialectClass);
                 } catch (ClassCastException e) {

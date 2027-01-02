@@ -443,7 +443,14 @@ public class XmlaBasicTest extends XmlaBaseTestCase {
         doTest(requestType, props, getTestContext());
     }
 
+    /** Ordinals depend on which members were read before, in any test. */
+    private void useFreshSchema() {
+        getTestContext().getConnection().getCacheControl(null)
+            .flushSchemaCache();
+    }
+
     public void testMDMembersMulti() throws Exception {
+        useFreshSchema();
         String requestType = "MDSCHEMA_MEMBERS";
 
         Properties props = new Properties();
@@ -458,6 +465,7 @@ public class XmlaBasicTest extends XmlaBaseTestCase {
     }
 
     public void testMDMembersTreeop() throws Exception {
+        useFreshSchema();
         String requestType = "MDSCHEMA_MEMBERS";
 
         // Treeop 34 = Ancestors | Siblings

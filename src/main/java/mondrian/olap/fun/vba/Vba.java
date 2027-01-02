@@ -2247,21 +2247,42 @@ public class Vba {
         int start /* default 1 */,
         int count /* default -1 */)
     {
-        final StringBuilder buf = new StringBuilder(expression);
+        if (find.isEmpty()) {
+            throw new InvalidArgumentException(
+                "Invalid parameter. Find parameter of Replace function must "
+                + "not be empty");
+        }
+        final StringBuilder buf = new StringBuilder();
         int i = 0;
+        int copied = 0;
         int pos = start - 1;
-        while (true) {
-            if (i++ == count) {
-                break;
-            }
-            final int j = buf.indexOf(find, pos);
+        while (i++ != count) {
+            final int j = expression.indexOf(find, pos);
             if (j == -1) {
                 break;
             }
-            buf.replace(j, j + find.length(), replace);
-            pos = j + replace.length();
+            checkLength(
+                "Replace", (long) buf.length() + j - copied + replace.length());
+            buf.append(expression, copied, j).append(replace);
+            copied = pos = j + find.length();
         }
-        return buf.toString();
+        return buf.append(expression, copied, expression.length()).toString();
+    }
+
+    /** Longest string that a function makes from short arguments. */
+    private static final int MAX_LENGTH = 1000000;
+
+    private static void checkLength(String function, long length) {
+        if (length < 0) {
+            throw new InvalidArgumentException(
+                "Invalid parameter. Number parameter of " + function
+                + " function must be non-negative");
+        }
+        if (length > MAX_LENGTH) {
+            throw new InvalidArgumentException(
+                "Result of " + function + " function would be longer than "
+                + MAX_LENGTH + " characters");
+        }
     }
 
     // public String right$(String string, int length)
@@ -2289,6 +2310,7 @@ public class Vba {
         "Returns a Variant (String) consisting of the specified number of "
         + "spaces.")
     public static String space(int number) {
+        checkLength("Space", number);
         return string(number, ' ');
     }
 
@@ -2347,6 +2369,7 @@ public class Vba {
         if (character == 0) {
             return "";
         }
+        checkLength("String", number);
         final char[] chars = new char[number];
         Arrays.fill(chars, (char) (character % 256));
         return new String(chars);

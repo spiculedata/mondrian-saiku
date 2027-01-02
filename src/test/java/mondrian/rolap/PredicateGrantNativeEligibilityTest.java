@@ -275,7 +275,7 @@ public class PredicateGrantNativeEligibilityTest {
 
     private static boolean nativeUsedFor(String schema, String role) {
         mondrian.rolap.agg.SegmentLoader.clearCalcitePlannerCache();
-        Connection conn = connect(schema, role, null);
+        Connection conn = connect(schema, role, "1");
         try {
             return (Boolean) run(conn, MDX_CROSSJOIN)[1];
         } finally {

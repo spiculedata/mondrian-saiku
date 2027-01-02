@@ -642,6 +642,18 @@ public class RolapMemberBase
                 return getOrdinal();
 
             case Property.CHILDREN_CARDINALITY_ORDINAL:
+                final Locus locus = Locus.peekOrNull();
+                if (locus != null) {
+                    // Count what the user can see.
+                    final SchemaReader reader =
+                        locus.execution.getMondrianConnection()
+                            .getSchemaReader();
+                    if (reader.getRole().getAccess(getHierarchy())
+                        != Access.ALL)
+                    {
+                        return reader.getMemberChildren(this).size();
+                    }
+                }
                 return Locus.execute(
                     level.getDimension().getSchema().getInternalConnection(),
                     "Member.CHILDREN_CARDINALITY",

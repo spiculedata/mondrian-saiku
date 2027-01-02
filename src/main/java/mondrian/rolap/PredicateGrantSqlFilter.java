@@ -87,16 +87,31 @@ public final class PredicateGrantSqlFilter {
         }
         List<String> out = new ArrayList<String>();
         for (RolapMeasureGroup mg : touchedMeasureGroups(star, measure)) {
-            String key = predicateGrantKey(
-                mg.getCube().getName(), mg.getName());
-            for (PredicateGrant grant : role.getPredicateGrants(key)) {
-                // Union roles concatenate constituent grants; ANDing each here
-                // yields the conservative most-restrictive union (see
-                // UnionRoleImpl.getPredicateGrants).
-                out.add(renderGrant(mg, grant, paramContext, dialect));
-            }
+            // Union roles concatenate constituent grants; ANDing each here
+            // yields the conservative most-restrictive union (see
+            // UnionRoleImpl.getPredicateGrants).
+            out.addAll(whereFragments(mg, role, paramContext, dialect));
         }
         return java.util.Collections.unmodifiableList(out);
+    }
+
+    /**
+     * As {@link #whereFragments(RolapStar, RolapStar.Measure, Role,
+     * QueryParameterContext, Dialect)}, for one measure group.
+     */
+    static List<String> whereFragments(
+        RolapMeasureGroup mg,
+        Role role,
+        QueryParameterContext paramContext,
+        Dialect dialect)
+    {
+        List<String> out = new ArrayList<String>();
+        String key =
+            predicateGrantKey(mg.getCube().getName(), mg.getName());
+        for (PredicateGrant grant : role.getPredicateGrants(key)) {
+            out.add(renderGrant(mg, grant, paramContext, dialect));
+        }
+        return out;
     }
 
     /**
@@ -202,13 +217,13 @@ public final class PredicateGrantSqlFilter {
         // Fail closed: an undeclared/absent parameter context means we cannot
         // bind a value — deny rather than leave the fact unrestricted.
         if (paramContext == null
-            || !paramContext.isDeclared(grant.getParameter()))
+            || !paramContext.isSupplied(grant.getParameter()))
         {
             throw new MondrianException(
                 "Predicate row-security grant on measure group '"
                 + grant.getMeasureGroup() + "' references query parameter '"
                 + grant.getParameter() + "', which is not bound for this "
-                + "connection; refusing to emit an unfiltered drill-through "
+                + "connection; refusing to emit an unfiltered query "
                 + "(fail-closed).");
         }
         RolapSchema.PhysRelation factRelation = mg.getFactRelation();
@@ -284,7 +299,7 @@ public final class PredicateGrantSqlFilter {
                 "Predicate row-security grant on measure group '"
                 + grant.getMeasureGroup() + "' could not resolve query "
                 + "parameter '" + grant.getParameter()
-                + "'; refusing to emit an unfiltered drill-through "
+                + "'; refusing to emit an unfiltered query "
                 + "(fail-closed).",
                 ex);
         }

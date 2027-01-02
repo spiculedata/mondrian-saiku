@@ -179,6 +179,57 @@ public class YamlSchemaIncludesTest {
             msg.contains("does-not-exist.yaml"));
     }
 
+    /** A schema cannot read files outside its own directory. */
+    @Test
+    public void refOutsideDirectoryIsRefused() throws Exception {
+        Path root = tmp.getRoot().toPath().toRealPath();
+        Path dir = Files.createDirectories(root.resolve("schemas/shared"))
+            .getParent();
+        Path secret = root.resolve("secret.yaml");
+        Files.writeString(secret, "password: hunter2\n");
+        Files.createSymbolicLink(dir.resolve("link.yaml"), secret);
+        Files.writeString(
+            dir.resolve("shared/up.yaml"), "$ref: ../../secret.yaml\n");
+        Path schema = dir.resolve("schema.yaml");
+        for (String ref : new String[] {
+            "../secret.yaml", secret.toString(), "link.yaml",
+            "shared/up.yaml", "shared/../../secret.yaml",
+            "../missing.yaml", "/etc/hostname"})
+        {
+            Files.writeString(
+                schema,
+                "schema: Inc\n"
+                + "shared_dimensions:\n"
+                + "  Store:\n"
+                + "    $ref: " + ref + "\n");
+            IllegalArgumentException e =
+                assertThrows(
+                    ref,
+                    IllegalArgumentException.class,
+                    () -> YamlSchemaConverter.toXmlFromPath(schema));
+            assertTrue(
+                ref + ": " + e.getMessage(),
+                e.getMessage().startsWith(
+                    "$ref must stay in the directory of the schema"));
+        }
+    }
+
+    /** A schema that is itself a link may include its real neighbours. */
+    @Test
+    public void refNextToLinkedSchema() throws Exception {
+        Path root = tmp.getRoot().toPath();
+        Path dir = Files.createDirectory(root.resolve("real"));
+        Files.writeString(
+            dir.resolve("schema.yaml"),
+            "schema: Inc\ncubes:\n  Sales:\n    $ref: sales.yaml\n");
+        Files.writeString(dir.resolve("sales.yaml"), "fact_table: sales\n");
+        Path link = root.resolve("link.yaml");
+        Files.createSymbolicLink(link, dir.resolve("schema.yaml"));
+        assertTrue(
+            YamlSchemaConverter.toXmlFromPath(link)
+                .contains("<Table name=\"sales\""));
+    }
+
     /** Cyclic refs (a.yaml → b.yaml → a.yaml) detected and rejected. */
     @Test
     public void refCycleIsDetected() throws Exception {

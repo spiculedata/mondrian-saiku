@@ -10,6 +10,7 @@
 */
 package mondrian.rolap;
 
+import mondrian.util.SchemaClasses;
 import mondrian.calc.*;
 import mondrian.calc.impl.AbstractCalc;
 import mondrian.calc.impl.GenericCalc;
@@ -272,6 +273,13 @@ public class RolapSchemaReader
         final RolapCubeLevel level = (RolapCubeLevel) _level;
         if (!this.role.canAccess(_level)) {
             return 1;
+        }
+        if (role.getAccess(level.getHierarchy()) == Access.CUSTOM) {
+            // The counts below are of all members, and shared by all roles.
+            return materialize
+                ? getMemberReader(level.getHierarchy())
+                    .getLevelMemberCount(level)
+                : Integer.MIN_VALUE;
         }
 
         int rowCount = Integer.MIN_VALUE;
@@ -741,6 +749,10 @@ public class RolapSchemaReader
                         final String name =
                             SystemPropertyParameter.this.getName();
                         return System.getProperty(name);
+                    } else if (!SchemaClasses.isReadable(
+                            propertyDefinition.getPath()))
+                    {
+                        return "";
                     } else {
                         return propertyDefinition.stringValue();
                     }

@@ -62,6 +62,7 @@ class RolapEvaluatorRoot {
      */
     int recursionCheckCommandCount;
     public final Execution execution;
+    final mondrian.server.CancelCheck cancelCheck;
 
     /**
      * Creates a RolapEvaluatorRoot.
@@ -79,6 +80,7 @@ class RolapEvaluatorRoot {
 
     private RolapEvaluatorRoot(Statement statement, Execution execution) {
         this.execution = execution;
+        this.cancelCheck = new mondrian.server.CancelCheck(execution);
         this.statement = statement;
         this.query = statement.getQuery();
         this.cube = (RolapCube) query.getCube();

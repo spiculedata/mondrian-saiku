@@ -299,6 +299,10 @@ public final class MvMatcher {
         List<PlannerRequest.Filter> newFilters =
             new ArrayList<>(req.filters.size());
         for (PlannerRequest.Filter f : req.filters) {
+            if (f.isParamBound()) {
+                // Row security. Read the fact table that it is written for.
+                return null;
+            }
             ColKey k = resolveColKey(f.column, req);
             if (k == null) {
                 return null;

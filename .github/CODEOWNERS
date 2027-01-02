@@ -1,1 +1,3 @@
-* @pentaho/sp-branch-write
+# Who is asked to review a pull request. To make the review mandatory, turn on
+# "Require review from Code Owners" for main.
+* @buggtb

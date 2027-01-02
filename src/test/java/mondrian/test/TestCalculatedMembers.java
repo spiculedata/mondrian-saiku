@@ -927,59 +927,45 @@ public class TestCalculatedMembers extends BatchTestCase {
             + "Row #3: 2\n");
     }
 
+    /**
+     * A formatter is a class or a script, so a query cannot name one; the class
+     * must not even be looked up.
+     */
     public void testCalcMemberCustomFormatterInQuery() {
-        // calc measure defined in query
-        assertQueryReturns(
-            "with member [Measures].[Foo] as ' [Measures].[Unit Sales] * 2 ',\n"
-            + " CELL_FORMATTER='"
-            + mondrian.test.UdfTest.FooBarCellFormatter.class.getName()
-            + "' \n"
-            + "select {[Measures].[Unit Sales], [Measures].[Foo]} on 0,\n"
-            + " {[Store].[Stores].Children} on rows\n"
-            + "from [Sales]",
-            "Axis #0:\n"
-            + "{}\n"
-            + "Axis #1:\n"
-            + "{[Measures].[Unit Sales]}\n"
-            + "{[Measures].[Foo]}\n"
-            + "Axis #2:\n"
-            + "{[Store].[Stores].[Canada]}\n"
-            + "{[Store].[Stores].[Mexico]}\n"
-            + "{[Store].[Stores].[USA]}\n"
-            + "Row #0: \n"
-            + "Row #0: foo1.2345E-8bar\n"
-            + "Row #1: \n"
-            + "Row #1: foo1.2345E-8bar\n"
-            + "Row #2: 266,773\n"
-            + "Row #2: foo533546.0bar\n");
-    }
-
-    public void testCalcMemberCustomFormatterInQueryNegative() {
-        assertQueryThrows(
-            "with member [Measures].[Foo] as ' [Measures].[Unit Sales] * 2 ',\n"
-            + " CELL_FORMATTER='mondrian.test.NonExistentCellFormatter' \n"
-            + "select {[Measures].[Unit Sales], [Measures].[Foo]} on 0,\n"
-            + " {[Store].[Stores].Children} on rows\n"
-            + "from [Sales]",
-            "Failed to load formatter class 'mondrian.test.NonExistentCellFormatter' for member '[Measures].[Foo]'.");
-    }
-
-    public void testCalcMemberCustomFormatterInQueryNegative2() {
-        String query =
-            "with member [Measures].[Foo] as ' [Measures].[Unit Sales] * 2 ',\n"
-            + " CELL_FORMATTER='java.lang.String' \n"
-            + "select {[Measures].[Unit Sales], [Measures].[Foo]} on 0,\n"
-            + " {[Store].[Stores].Children} on rows\n"
-            + "from [Sales]";
-        assertQueryThrows(
-            query,
-            "Failed to load formatter class 'java.lang.String' for member '[Measures].[Foo]'.");
-        // Match the exception type only. JDK 9 rewrote ClassCastException's
-        // message from "java.lang.String" to "class java.lang.String cannot
-        // be cast to class ... (both in module java.base ...)", so pinning
-        // the message text pins the JDK. The assertion above already proves
-        // the formatter class named in the schema is the one that failed.
-        assertQueryThrows(query, "java.lang.ClassCastException");
+        final String foo =
+            mondrian.test.UdfTest.FooBarCellFormatter.class.getName();
+        for (String property : new String[] {
+            "CELL_FORMATTER='" + foo + "'",
+            "cell_formatter='" + foo + "'",
+            "[CELL_FORMATTER]='" + foo + "'",
+            "CELL_FORMATTER='mondrian.test.NonExistentCellFormatter'",
+            "CELL_FORMATTER='java.lang.String'",
+            "[$member_scope]='CUBE', CELL_FORMATTER='" + foo + "'",
+            "CELL_FORMATTER_SCRIPT='return 1;'",
+            "CELL_FORMATTER_SCRIPT_LANGUAGE='JavaScript', "
+            + "CELL_FORMATTER_SCRIPT='return 1;'"})
+        {
+            final String query =
+                "with member [Measures].[Foo] as ' [Measures].[Unit Sales] * 2 ',\n"
+                + " " + property + "\n"
+                + "select {[Measures].[Unit Sales], [Measures].[Foo]} on 0\n"
+                + "from [Sales]";
+            try {
+                final String result =
+                    TestContext.toString(executeQuery(query));
+                // A name in other letters is not this property at all.
+                assertTrue(property, property.startsWith("cell_formatter"));
+                assertFalse(result, result.contains("foo"));
+            } catch (RuntimeException e) {
+                final java.io.StringWriter w = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(w));
+                final String all = w.toString();
+                assertTrue(
+                    all, all.contains("can only be set in the schema"));
+                assertFalse(all, all.contains("ClassNotFoundException"));
+                assertFalse(all, all.contains("ClassCastException"));
+            }
+        }
     }
 
     public void testCalcMemberCustomFormatterInNonMeasureInQuery() {

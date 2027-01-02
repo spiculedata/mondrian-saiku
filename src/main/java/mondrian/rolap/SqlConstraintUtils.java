@@ -159,7 +159,8 @@ public class SqlConstraintUtils {
                         hasCustom |=
                             role.getAccess(availableMember) == Access.CUSTOM;
                     } // accessible members
-                    if (!slicerMembers.isEmpty()) {
+                    if (!affectedLevel.isAll()) {
+                        // May be empty: then no fact is visible.
                         roleMembers.put(affectedLevel, slicerMembers);
                     }
                     if (!hasCustom) {
@@ -170,6 +171,27 @@ public class SqlConstraintUtils {
             } // members
         }
         return roleMembers;
+    }
+
+    /**
+     * Returns whether the database cannot take the list of members that
+     * {@link #getRoleConstraintMembers} gives. The read would then not be
+     * restricted, so the set must not be evaluated in SQL.
+     */
+    static boolean exceedsRoleConstraintLimit(RolapEvaluator evaluator) {
+        if (evaluator.getDialect().supportsUnlimitedValueList()) {
+            return false;
+        }
+        final int max = MondrianProperties.instance().MaxConstraints.get();
+        for (List<RolapMember> list
+            : getRoleConstraintMembers(
+                evaluator.getSchemaReader(), evaluator.getMembers()).values())
+        {
+            if (list.size() > max) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void addRoleAccessConstraints(
@@ -185,6 +207,10 @@ public class SqlConstraintUtils {
         for (Map.Entry<Level, List<RolapMember>> entry
             : roleMembers.entrySet())
         {
+            if (entry.getValue().isEmpty()) {
+                queryBuilder.sqlQuery.addWhere("1 = 0");
+                continue;
+            }
             StringBuilder where = new StringBuilder("(");
             generateSingleValueInExpr(
                 where,

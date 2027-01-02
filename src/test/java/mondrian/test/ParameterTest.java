@@ -1043,6 +1043,44 @@ public class ParameterTest extends FoodMartTestCase {
     }
 
     /**
+     * A query cannot read where the data is, or how Mondrian is set up.
+     */
+    public void testQueryCannotReadConnection() {
+        for (RolapConnectionProperties prop
+            : RolapConnectionProperties.values())
+        {
+            if (prop != RolapConnectionProperties.Locale) {
+                assertExprReturns("ParamRef(\"" + prop.name() + "\")", "");
+            }
+        }
+        final List<Property> propertyList =
+            MondrianProperties.instance().getPropertyList();
+        for (Property property : propertyList) {
+            assertExprReturns("ParamRef(\"" + property.getPath() + "\")", "");
+        }
+        final String locale =
+            TestContext.toString(
+                executeQuery(
+                    "with member [Measures].[X] as 'ParamRef(\"Locale\")' "
+                    + "select [Measures].[X] on 0 from [Sales]"));
+        assertFalse(locale, locale.endsWith("Row #0: \n"));
+    }
+
+    /** Only what the administrator lists can be read, and never the URL. */
+    public void testReadableParameters() {
+        propSaver.set(
+            propSaver.props.ReadableParameters,
+            "Jdbc, JdbcPassword, UseSchemaPool, mondrian.result.limit");
+        assertExprReturns("ParamRef(\"Jdbc\")", "");
+        assertExprReturns("ParamRef(\"JdbcPassword\")", "");
+        assertExprReturns("ParamRef(\"UseSchemaPool\")", "null");
+        assertExprReturns(
+            "ParamRef(\"mondrian.result.limit\")",
+            MondrianProperties.instance().ResultLimit.stringValue());
+        assertExprReturns("ParamRef(\"mondrian.jdbcDrivers\")", "");
+    }
+
+    /**
      * Tests that non-overrideable properties cannot be overridden in a
      * statement.
      */
@@ -1066,6 +1104,7 @@ public class ParameterTest extends FoodMartTestCase {
      * Tests accessing system properties as parameters in a statement.
      */
     public void testSystemPropsGet() {
+        propSaver.set(propSaver.props.ReadableParameters, "mondrian.*");
         final List<Property> propertyList =
             MondrianProperties.instance().getPropertyList();
         for (Property property : propertyList) {
@@ -1090,6 +1129,7 @@ public class ParameterTest extends FoodMartTestCase {
      * Tests getting a mondrian property.
      */
     public void testMondrianPropsGetJava() {
+        propSaver.set(propSaver.props.ReadableParameters, "mondrian.*");
         final String jdbcDrivers =
             MondrianProperties.instance().JdbcDrivers.get();
         assertExprReturns(

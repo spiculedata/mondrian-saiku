@@ -1418,7 +1418,8 @@ public class SqlMemberSource
                 condition.append(nullParentValue);
             } catch (NumberFormatException e) {
                 condition.append(" = ");
-                Util.singleQuoteString(nullParentValue, condition);
+                queryBuilder.sqlQuery.getDialect().quoteStringLiteral(
+                    condition, nullParentValue);
             }
         }
         queryBuilder.sqlQuery.addWhere(condition.toString());

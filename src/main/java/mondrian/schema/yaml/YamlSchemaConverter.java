@@ -97,6 +97,7 @@ public final class YamlSchemaConverter {
      * </pre>
      *
      * <p>works without any reference needing to know the project root.
+     * All files must be in the directory of the root schema, or below it.
      *
      * <p>Cyclic includes ({@code a → b → a}) are detected and
      * rejected with an {@link IllegalArgumentException}.
@@ -106,9 +107,12 @@ public final class YamlSchemaConverter {
             String text = Files.readString(path, StandardCharsets.UTF_8);
             Object root = YAML.readValue(text, Object.class);
             Set<Path> stack = new LinkedHashSet<>();
-            stack.add(path.toAbsolutePath().normalize());
-            Object resolved = resolveRefs(root, path.toAbsolutePath()
-                .getParent(), stack);
+            // Links are resolved first, so that a link inside the directory
+            // cannot lead out of it.
+            final Path realPath = path.toRealPath();
+            stack.add(realPath);
+            Object resolved = resolveRefs(
+                root, realPath.getParent(), realPath.getParent(), stack);
             if (!(resolved instanceof Map)) {
                 throw new IllegalArgumentException(
                     "schema root must be a YAML map, got: "
@@ -137,11 +141,12 @@ public final class YamlSchemaConverter {
      * Recursively resolve {@code $ref} keys in a YAML tree.
      *
      * @param node     current node (Map, List, scalar, or null)
+     * @param rootDir  directory of the root schema; all files must be in it
      * @param baseDir  directory to resolve relative ref paths against
      * @param stack    visited absolute paths — used for cycle detection
      */
     private static Object resolveRefs(
-        Object node, Path baseDir, Set<Path> stack)
+        Object node, Path rootDir, Path baseDir, Set<Path> stack)
         throws IOException
     {
         if (node instanceof Map) {
@@ -154,11 +159,16 @@ public final class YamlSchemaConverter {
                 }
                 String refPath = (String) refObj;
                 Path target = baseDir.resolve(refPath).normalize();
+                // Before looking at the file, so that the message does not
+                // tell which files exist elsewhere.
+                checkInside(target, rootDir, refPath);
                 if (!Files.exists(target)) {
                     throw new IllegalArgumentException(
                         "$ref target does not exist: " + refPath
                             + " (resolved to " + target + ")");
                 }
+                target = target.toRealPath();
+                checkInside(target, rootDir, refPath);
                 if (stack.contains(target)) {
                     throw new IllegalArgumentException(
                         "cycle detected in $ref chain: "
@@ -168,23 +178,31 @@ public final class YamlSchemaConverter {
                 Object loaded = YAML.readValue(text, Object.class);
                 Set<Path> nextStack = new LinkedHashSet<>(stack);
                 nextStack.add(target);
-                return resolveRefs(loaded, target.getParent(), nextStack);
+                return resolveRefs(
+                    loaded, rootDir, target.getParent(), nextStack);
             }
             Map<Object, Object> out = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : m.entrySet()) {
                 out.put(e.getKey(),
-                    resolveRefs(e.getValue(), baseDir, stack));
+                    resolveRefs(e.getValue(), rootDir, baseDir, stack));
             }
             return out;
         }
         if (node instanceof List) {
             List<Object> out = new ArrayList<>();
             for (Object item : (List<?>) node) {
-                out.add(resolveRefs(item, baseDir, stack));
+                out.add(resolveRefs(item, rootDir, baseDir, stack));
             }
             return out;
         }
         return node;
+    }
+
+    private static void checkInside(Path target, Path rootDir, String refPath) {
+        if (!target.startsWith(rootDir)) {
+            throw new IllegalArgumentException(
+                "$ref must stay in the directory of the schema: " + refPath);
+        }
     }
 
     private static String describeCycle(Set<Path> stack, Path target) {
