@@ -88,6 +88,7 @@ public class RolapSchema extends OlapElementBase implements Schema {
     final Role rootRole;
 
     private final ByteString checksum;
+    private final ByteString contentChecksum;
 
     /**
      * A schema's aggregation information
@@ -188,6 +189,7 @@ public class RolapSchema extends OlapElementBase implements Schema {
         this.id = Util.generateUuidString();
         this.key = key;
         this.locales = locales;
+        this.contentChecksum = md5Bytes;
         this.checksum =
             md5Bytes == null || key == null
                 ? md5Bytes
@@ -709,6 +711,14 @@ public class RolapSchema extends OlapElementBase implements Schema {
      */
     public ByteString getChecksum() {
         return checksum;
+    }
+
+    /**
+     * Returns the checksum of the content of this schema only. For caches whose
+     * key has the database and its user as well.
+     */
+    public ByteString getContentChecksum() {
+        return contentChecksum;
     }
 
     /**

@@ -225,7 +225,7 @@ public final class CalcitePlannerCache {
         if (rolapSchema == null) {
             return "";
         }
-        final Object checksum = rolapSchema.getChecksum();
+        final Object checksum = rolapSchema.getContentChecksum();
         return checksum == null
             ? "schema@" + System.identityHashCode(rolapSchema)
             : checksum.toString();

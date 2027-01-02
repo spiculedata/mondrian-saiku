@@ -234,7 +234,10 @@ public class QueryLimitsTest extends FoodMartTestCase {
         checkLoop(
             "Sum([Customer].[Customers].[Name].Members,"
             + " Sum([Product].[Products].[Product Name].Members,"
-            + " [Customer].[Customers].CurrentMember.Level.Ordinal))");
+            + " Sum([Store].[Stores].[Store Name].Members,"
+            + " [Customer].[Customers].CurrentMember.Level.Ordinal"
+            + " + [Product].[Products].CurrentMember.Level.Ordinal"
+            + " + [Store].[Stores].CurrentMember.Level.Ordinal)))");
     }
 
     private void checkLoop(String exp) {
