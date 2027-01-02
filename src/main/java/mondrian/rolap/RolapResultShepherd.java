@@ -57,8 +57,8 @@ public class RolapResultShepherd {
     /**
      * List of tasks that should be monitored by the shepherd thread.
      */
-    private final List<Pair<FutureTask<Result>, Execution>> tasks =
-        new CopyOnWriteArrayList<Pair<FutureTask<Result>,Execution>>();
+    private final List<ShepherdTask> tasks =
+        new CopyOnWriteArrayList<ShepherdTask>();
 
     private final Timer timer =
         Util.newTimer("mondrian.rolap.RolapResultShepherd#timer", true);
@@ -74,25 +74,20 @@ public class RolapResultShepherd {
         timer.schedule(
             new TimerTask() {
                 public void run() {
-                    for (final Pair<FutureTask<Result>, Execution> task
-                        : tasks)
-                    {
-                        if (task.left.isDone()) {
-                            tasks.remove(task);
-                            continue;
-                        }
-                        if (task.right.isCancelOrTimeout()) {
-                            // Remove it from the list so that we know
-                            // it was cleaned once.
-                            tasks.remove(task);
-
+                    for (final ShepherdTask task : tasks) {
+                        if (task.execution.isCancelOrTimeout()) {
                             // Cancel the FutureTask for which
                             // the user thread awaits. The user
                             // thread will call
                             // Execution.checkCancelOrTimeout
                             // later and take care of sending
                             // an exception on the user thread.
-                            task.left.cancel(false);
+                            // Keep the task until its thread has stopped.
+                            if (task.stop()) {
+                                tasks.remove(task);
+                            }
+                        } else if (task.isDone()) {
+                            tasks.remove(task);
                         }
                     }
                 }
@@ -125,14 +120,10 @@ public class RolapResultShepherd {
     {
         // We must wrap this execution into a task that so that we are able
         // to monitor, cancel and detach from it.
-        FutureTask<Result> task = new FutureTask<Result>(callable);
+        final ShepherdTask task = new ShepherdTask(execution, callable);
 
         // Register this task with the shepherd thread
-        final Pair<FutureTask<Result>, Execution> pair =
-            new Pair<FutureTask<Result>, Execution>(
-                task,
-                execution);
-        tasks.add(pair);
+        tasks.add(task);
 
         try {
             // Now run it.

@@ -499,6 +499,7 @@ public class RolapEvaluator implements Evaluator {
         // Note: the body of this function is identical to calling
         // 'setContext(member, true)'. We inline the logic for performance.
 
+        root.cancelCheck.step();
         final RolapMember m = (RolapMember) member;
         final int ordinal = m.getHierarchy().getOrdinalInCube();
         final RolapMember previous = currentMembers[ordinal];
@@ -535,6 +536,7 @@ public class RolapEvaluator implements Evaluator {
     }
 
     public final void setContext(Member member, boolean safe) {
+        root.cancelCheck.step();
         final RolapMember m = (RolapMember) member;
         final int ordinal = m.getHierarchy().getOrdinalInCube();
         final RolapMember previous = currentMembers[ordinal];

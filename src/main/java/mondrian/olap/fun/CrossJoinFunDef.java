@@ -16,6 +16,7 @@ import mondrian.mdx.*;
 import mondrian.olap.*;
 import mondrian.olap.type.*;
 import mondrian.rolap.RolapEvaluator;
+import mondrian.server.CancelCheck;
 import mondrian.util.CartesianProductList;
 
 import java.util.*;
@@ -221,8 +222,11 @@ public class CrossJoinFunDef extends FunDefBase {
                         TupleCursor i2 =
                             TupleCollections.emptyList(1).tupleCursor();
                         final Member[] members = new Member[arity];
+                        final CancelCheck check =
+                            CancelCheck.ofCurrentQuery();
 
                         public boolean forward() {
+                            check.step();
                             if (i2.forward()) {
                                 return true;
                             }
@@ -441,8 +445,10 @@ public class CrossJoinFunDef extends FunDefBase {
             final int arity = l1.getArity() + l2.getArity();
             final List<Member> members =
                 new ArrayList<Member>(arity * l1.size() * l2.size());
+            final CancelCheck check = CancelCheck.ofCurrentQuery();
             for (List<Member> ma1 : l1) {
                 for (List<Member> ma2 : l2) {
+                    check.step();
                     members.addAll(ma1);
                     members.addAll(ma2);
                 }
@@ -526,7 +532,8 @@ public class CrossJoinFunDef extends FunDefBase {
 
         final Member[] partialArray = new Member[arity];
         final List<Member> partial = Arrays.asList(partialArray);
-        cartesianProductRecurse(0, lists, partial, partialArray, 0, result);
+        cartesianProductRecurse(0, lists, partial, partialArray, 0, result,
+            CancelCheck.ofCurrentQuery());
         return new ListTupleList(arity, result);
     }
 
@@ -536,20 +543,22 @@ public class CrossJoinFunDef extends FunDefBase {
         List<Member> partial,
         Member[] partialArray,
         int partialSize,
-        List<Member> result)
+        List<Member> result,
+        CancelCheck check)
     {
         final TupleList tupleList = lists.get(i);
         final int partialSizeNext = partialSize + tupleList.getArity();
         final int iNext = i + 1;
         final TupleCursor cursor = tupleList.tupleCursor();
         while (cursor.forward()) {
+            check.step();
             cursor.currentToArray(partialArray, partialSize);
             if (i == lists.size() - 1) {
                 result.addAll(partial);
             } else {
                 cartesianProductRecurse(
                     iNext, lists, partial, partialArray, partialSizeNext,
-                    result);
+                    result, check);
             }
         }
     }

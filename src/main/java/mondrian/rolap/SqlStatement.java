@@ -79,6 +79,7 @@ public class SqlStatement implements DBStatement {
     private final int resultSetType;
     private final int resultSetConcurrency;
     private boolean haveSemaphore;
+    private ShepherdTask shepherdTask;
     public int rowCount;
     private long startTimeNanos;
     private long startTimeMillis;
@@ -201,6 +202,7 @@ public class SqlStatement implements DBStatement {
         Counters.SQL_STATEMENT_EXECUTING_IDS.add(id);
         String status = "failed";
         Statement statement = null;
+        shepherdTask = ShepherdTask.enterSql();
         try {
             // Check execution state
             locus.execution.checkCancelOrTimeout();
@@ -354,7 +356,17 @@ public class SqlStatement implements DBStatement {
             return;
         }
         state = State.CLOSED;
+        try {
+            closeImpl();
+        } finally {
+            if (shepherdTask != null) {
+                shepherdTask.leaveSql();
+                shepherdTask = null;
+            }
+        }
+    }
 
+    private void closeImpl() {
         if (haveSemaphore) {
             haveSemaphore = false;
             querySemaphore.release();

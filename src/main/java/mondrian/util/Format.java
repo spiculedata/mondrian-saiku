@@ -118,7 +118,15 @@ public class Format {
      * over and over again.
      */
     private static final Map<String, ArrayStack<Integer>>
-        thousandSeparatorTokenMap = new HashMap<String, ArrayStack<Integer>>();
+        thousandSeparatorTokenMap =
+            Collections.synchronizedMap(
+                new LinkedHashMap<String, ArrayStack<Integer>>() {
+                    public boolean removeEldestEntry(
+                        Map.Entry<String, ArrayStack<Integer>> entry)
+                    {
+                        return size() > CacheLimit;
+                    }
+                });
 
     /**
      * Locale for US English, also the default for English and for all
@@ -733,9 +741,10 @@ public class Format {
             // an actual format string.
             formatString = MacroToken.expand(locale, formatString);
 
-            if (thousandSeparatorTokenMap.containsKey(formatString)) {
-                cachedThousandSeparatorPositions =
-                    thousandSeparatorTokenMap.get(formatString);
+            final ArrayStack<Integer> cached =
+                thousandSeparatorTokenMap.get(formatString);
+            if (cached != null) {
+                cachedThousandSeparatorPositions = cached;
             } else {
                 // To provide backwards compatibility, we apply the old
                 // formatting rules if there are less than 2 thousand

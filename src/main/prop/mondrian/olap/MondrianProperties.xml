@@ -926,6 +926,18 @@ the default implementation uses JNDI to perform resolution.</p>
         <Type>String</Type>
     </PropertyDefinition>
     <PropertyDefinition>
+        <Name>MatchesTimeout</Name>
+        <Path>mondrian.olap.fun.matchesTimeout</Path>
+        <Description>
+<p>Property that defines how long (in milliseconds) the MDX operator
+<code>MATCHES</code> may take for one string. Some regular expressions would
+take years. The query ends with an error if the limit is reached. A value of 0
+indicates no limit.</p>
+        </Description>
+        <Type>int</Type>
+        <Default>5000</Default>
+    </PropertyDefinition>
+    <PropertyDefinition>
         <Name>QueryTimeout</Name>
         <Path>mondrian.rolap.queryTimeout</Path>
         <Description>

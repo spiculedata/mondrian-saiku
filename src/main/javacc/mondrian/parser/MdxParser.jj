@@ -48,6 +48,50 @@ public class MdxParserImpl
     private FunTable funTable;
     private boolean strictValidation;
 
+    /** How deep expressions may be nested. */
+    private static final int MAX_NESTING = 250;
+
+    /**
+     * How deep the tree of an expression may be. "1 + 1 + 1" has three levels.
+     * Each step that handles the tree calls itself for each level.
+     */
+    private static final int MAX_TREE_DEPTH = 1000;
+
+    private int nesting;
+
+    private void enter() throws ParseException {
+        if (++nesting > MAX_NESTING) {
+            throw tooDeep(MAX_NESTING);
+        }
+    }
+
+    private static ParseException tooDeep(int limit) {
+        return new ParseException(
+            "Expression is nested too deeply; the limit is " + limit
+            + " levels");
+    }
+
+    /** Checks the tree of a complete expression, without recursion. */
+    private Exp checkDepth(Exp exp) throws ParseException {
+        if (nesting > 0) {
+            return exp;
+        }
+        List<Exp> level = Collections.singletonList(exp);
+        for (int depth = 1; !level.isEmpty(); depth++) {
+            if (depth > MAX_TREE_DEPTH) {
+                throw tooDeep(MAX_TREE_DEPTH);
+            }
+            final List<Exp> next = new ArrayList<Exp>();
+            for (Exp e : level) {
+                if (e instanceof FunCall) {
+                    next.addAll(Arrays.asList(((FunCall) e).getArgs()));
+                }
+            }
+            level = next;
+        }
+        return exp;
+    }
+
     public MdxParserImpl(
         MdxParserValidator.QueryPartFactory factory,
         Statement statement,
@@ -543,6 +587,7 @@ Exp unaliasedExpression() :
     Exp x, y;
 }
 {
+    { enter(); }
     x = term5()
     (
         <OR> y = term5() {
@@ -558,7 +603,8 @@ Exp unaliasedExpression() :
         }
     )*
     {
-        return x;
+        --nesting;
+        return checkDepth(x);
     }
 }
 
@@ -586,7 +632,8 @@ Exp term4() :
     x = term3() {
         return x;
     }
-|   <NOT> x = term4() {
+|   <NOT> { enter(); } x = term4() {
+        --nesting;
         return new UnresolvedFunCall("NOT", Syntax.Prefix, new Exp[] {x});
     }
 }
@@ -896,7 +943,7 @@ Exp expression() :
         }
     )*
     {
-        return e;
+        return checkDepth(e);
     }
 }
 

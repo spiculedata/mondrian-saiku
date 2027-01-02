@@ -194,6 +194,13 @@ public class UdfResolver implements Resolver {
         public Object evaluate(Evaluator evaluator) {
             try {
                 return udf.execute(evaluator, args);
+            } catch (ResourceLimitExceededException e) {
+                // Ends the query, not only this cell.
+                throw e;
+            } catch (QueryCanceledException e) {
+                throw e;
+            } catch (QueryTimeoutException e) {
+                throw e;
             } catch (Exception e) {
                 return FunUtil.newEvalException(
                     "Exception while executing function " + udf.getName(),
