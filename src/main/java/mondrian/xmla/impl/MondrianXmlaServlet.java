@@ -15,12 +15,22 @@ import mondrian.server.RepositoryContentFinder;
 import mondrian.server.UrlRepositoryContentFinder;
 import mondrian.spi.CatalogLocator;
 import mondrian.spi.impl.ServletContextCatalogLocator;
+import mondrian.xmla.XmlaException;
 import mondrian.xmla.XmlaHandler;
+import mondrian.xmla.XmlaUtil;
+
+import org.w3c.dom.Element;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.*;
 
 /**
  * Extension to {@link mondrian.xmla.XmlaServlet} that instantiates a
@@ -51,6 +61,87 @@ public class MondrianXmlaServlet extends DefaultXmlaServlet {
                     contentFinder, catalogLocator);
         }
         return (XmlaHandler.ConnectionFactory) server;
+    }
+
+    /**
+     * Reads the SOAP message of a request. Unlike the base class, refuses a
+     * document type declaration, which could name files of this server or
+     * addresses in its network, or expand to a huge document.
+     *
+     * @param request Request
+     * @param requestSoapParts Receives the header, if there is one, and the
+     *   body
+     */
+    @Override
+    protected void unmarshallSoapMessage(
+        HttpServletRequest request,
+        Element[] requestSoapParts)
+        throws XmlaException
+    {
+        final Element envelope;
+        try {
+            envelope =
+                createDocumentBuilder()
+                    .parse(new InputSource(request.getInputStream()))
+                    .getDocumentElement();
+        } catch (IllegalStateException e) {
+            throw new XmlaException(
+                "Server", "00USMA01",
+                "Request input method invoked at illegal time", e);
+        } catch (IOException e) {
+            throw new XmlaException(
+                "Server", "00USMC01", "DOM parse IO errors occur", e);
+        } catch (ParserConfigurationException e) {
+            throw new XmlaException(
+                "Server", "00USMB01",
+                "DocumentBuilder cannot be created which satisfies the "
+                + "configuration requested", e);
+        } catch (SAXException e) {
+            throw invalidMessage(e);
+        }
+        if (!"Envelope".equals(envelope.getLocalName())) {
+            throw invalidMessage("Top element not Envelope");
+        }
+        if (!NS_SOAP_ENV_1_1.equals(envelope.getNamespaceURI())) {
+            throw invalidMessage("Envelope element not in SOAP namespace");
+        }
+        final Element[] headers =
+            XmlaUtil.filterChildElements(envelope, NS_SOAP_ENV_1_1, "Header");
+        if (headers.length > 1) {
+            throw invalidMessage("More than one Header elements");
+        }
+        final Element[] bodies =
+            XmlaUtil.filterChildElements(envelope, NS_SOAP_ENV_1_1, "Body");
+        if (bodies.length != 1) {
+            throw invalidMessage("Does not have one Body element");
+        }
+        requestSoapParts[0] = headers.length == 1 ? headers[0] : null;
+        requestSoapParts[1] = bodies[0];
+    }
+
+    private static XmlaException invalidMessage(String message) {
+        return invalidMessage(
+            new SAXException("Invalid SOAP message: " + message));
+    }
+
+    private static XmlaException invalidMessage(SAXException e) {
+        return new XmlaException(
+            "Client", "00USMC02", "DOM parse errors occur", e);
+    }
+
+    private static DocumentBuilder createDocumentBuilder()
+        throws ParserConfigurationException
+    {
+        final DocumentBuilderFactory factory =
+            DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        factory.setIgnoringComments(true);
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        factory.setFeature(
+            "http://apache.org/xml/features/disallow-doctype-decl", true);
+        return factory.newDocumentBuilder();
     }
 
     @Override

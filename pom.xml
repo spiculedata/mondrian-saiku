@@ -58,7 +58,7 @@
   </pluginRepositories>
 
   <dependencies>
-    <!-- TIER 1 safe bumps (same package). TIER 2 (commons-lang/collections/pool/dbcp/math, dom4j 2.x) follow in subsequent passes. -->
+    <!-- TIER 1 safe bumps (same package). TIER 2 (commons-lang/collections/pool/dbcp/math) follow in subsequent passes. -->
     <dependency><groupId>commons-collections</groupId><artifactId>commons-collections</artifactId><version>3.2.2</version></dependency>
     <dependency><groupId>org.apache.commons</groupId><artifactId>commons-dbcp2</artifactId><version>2.11.0</version></dependency>
     <dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>3.14.0</version></dependency>
@@ -69,7 +69,6 @@
     <dependency><groupId>org.apache.commons</groupId><artifactId>commons-vfs2</artifactId><version>2.10.0</version></dependency>
     <!-- vfs2 2.10 runtime: HTTP provider needs Apache HttpClient for TrustStrategy -->
     <dependency><groupId>org.apache.httpcomponents</groupId><artifactId>httpclient</artifactId><version>4.5.14</version></dependency>
-    <dependency><groupId>dom4j</groupId><artifactId>dom4j</artifactId><version>1.6.1</version></dependency>
     <dependency><groupId>javax.validation</groupId><artifactId>validation-api</artifactId><version>2.0.1.Final</version></dependency>
 
     <dependency><groupId>eigenbase</groupId><artifactId>eigenbase-xom</artifactId><version>${eigenbase.xom.version}</version></dependency>
@@ -80,13 +79,14 @@
     <dependency><groupId>org.olap4j</groupId><artifactId>olap4j-xmla</artifactId><version>${olap4j.version}</version></dependency>
     <dependency><groupId>org.olap4j</groupId><artifactId>olap4j-xmlaserver</artifactId><version>${olap4j-xmlaserver.version}</version></dependency>
 
-    <dependency><groupId>xalan</groupId><artifactId>xalan</artifactId><version>2.7.2</version></dependency>
+    <dependency><groupId>xalan</groupId><artifactId>xalan</artifactId><version>2.7.3</version></dependency>
+    <!-- xalan 2.7.3 does not declare the serializer that it needs -->
+    <dependency><groupId>xalan</groupId><artifactId>serializer</artifactId><version>2.7.3</version></dependency>
     <dependency><groupId>xerces</groupId><artifactId>xercesImpl</artifactId><version>2.12.2</version></dependency>
     <!-- xml-apis 1.4.01 provides org.w3c.dom.xpath.* (dropped from modern JDK/xml-apis) -->
     <dependency><groupId>xml-apis</groupId><artifactId>xml-apis</artifactId><version>1.4.01</version></dependency>
 
     <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>6.0.0</version><scope>provided</scope></dependency>
-    <dependency><groupId>jakarta.servlet.jsp</groupId><artifactId>jakarta.servlet.jsp-api</artifactId><version>3.1.1</version><scope>provided</scope></dependency>
     <!-- Logging: SLF4J 2.x API for most of the codebase; log4j2 as the runtime binding.
          The log4j-1.2-api bridge is retained because a handful of admin/TUI files
          (mondrian.tui.CmdRunner) and several test-log-capture utilities still use
