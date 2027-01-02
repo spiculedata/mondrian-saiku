@@ -4,8 +4,11 @@
     "config:recommended",
     ":dependencyDashboard",
     ":semanticCommits",
-    ":timezone(Europe/London)"
+    ":timezone(Europe/London)",
+    "helpers:pinGitHubActionDigests"
   ],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
   "schedule": [
     "before 6am on monday"
   ],
@@ -62,24 +65,25 @@
       "platformAutomerge": true
     },
     {
-      "description": "GitHub Actions: action versions ride a fast cadence; group + auto-merge minor / patch.",
+      "description": "GitHub Actions run with the secrets and tokens of this repository: a person reads the change. Must stay below the rules that turn on automerge.",
       "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["patch", "minor"],
       "groupName": "GitHub Actions",
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
+      "automerge": false
     },
     {
-      "description": "Maven plugins — same deal as GitHub Actions; usually safe to ride patch / minor.",
+      "description": "Maven plugins run code during the build: same rule.",
+      "matchManagers": ["maven"],
+      "matchDepTypes": ["build", "plugin", "extension"],
+      "automerge": false
+    },
+    {
+      "description": "Plugins again, by name, whatever the type is called.",
       "matchPackagePatterns": [
         "^org\\.apache\\.maven\\.plugins",
-        "^org\\.codehaus\\.mojo"
+        "^org\\.codehaus\\.mojo",
+        "-maven-plugin$"
       ],
-      "matchUpdateTypes": ["patch", "minor"],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
+      "automerge": false
     }
   ],
   "vulnerabilityAlerts": {
