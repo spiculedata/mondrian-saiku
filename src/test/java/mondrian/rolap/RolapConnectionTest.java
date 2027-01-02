@@ -358,8 +358,7 @@ public class RolapConnectionTest extends TestCase {
         assertTrue(desc, desc.startsWith("Jdbc="));
         assertTrue(
             desc,
-            desc.indexOf("JdbcUser=bogususer; JdbcPassword=boguspassword")
-            >= 0);
+            desc.indexOf("JdbcUser=bogususer; JdbcPassword=***") >= 0);
         final String jndiName = "jndiDataSource";
         THREAD_INITIAL_CONTEXT.set(
             new InitialContext() {

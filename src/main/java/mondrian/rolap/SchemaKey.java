@@ -9,6 +9,8 @@
 */
 package mondrian.rolap;
 
+import mondrian.olap.Util;
+import mondrian.util.ByteString;
 import mondrian.util.Pair;
 
 /**
@@ -28,6 +30,17 @@ class SchemaKey
         super(schemaContentKey, connectionKey);
         assert schemaContentKey != null;
         assert connectionKey != null;
+    }
+
+    /**
+     * Returns a checksum of the content of a schema and the database that it
+     * is used with. Cells may be shared between schemas with the same one.
+     *
+     * @param contentChecksum Checksum of the text of the schema
+     */
+    ByteString checksum(ByteString contentChecksum) {
+        return new ByteString(
+            Util.digestSha256(contentChecksum + ";" + right));
     }
 }
 

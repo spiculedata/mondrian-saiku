@@ -265,6 +265,11 @@ public final class CalcitePlannerCache {
         return CACHE.size();
     }
 
+    /** Masks passwords and the like in a JDBC URL. */
+    public static String redact(String url) {
+        return Key.redactJdbcUrl(url);
+    }
+
     /**
      * JDBC identity — {@code (url, catalog, schema, user)} probed from
      * {@link DatabaseMetaData}. If any probe field is unavailable (driver

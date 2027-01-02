@@ -87,7 +87,7 @@ public class RolapSchema extends OlapElementBase implements Schema {
      */
     final Role rootRole;
 
-    ByteString md5Bytes;
+    private final ByteString checksum;
 
     /**
      * A schema's aggregation information
@@ -188,7 +188,10 @@ public class RolapSchema extends OlapElementBase implements Schema {
         this.id = Util.generateUuidString();
         this.key = key;
         this.locales = locales;
-        this.md5Bytes = md5Bytes;
+        this.checksum =
+            md5Bytes == null || key == null
+                ? md5Bytes
+                : key.checksum(md5Bytes);
         if (useContentChecksum && md5Bytes == null) {
             throw new AssertionError();
         }
@@ -697,14 +700,15 @@ public class RolapSchema extends OlapElementBase implements Schema {
     }
 
     /**
-     * Returns the checksum of this schema. Returns
-     * <code>null</code> if {@link RolapConnectionProperties#UseContentChecksum}
-     * is set to false.
+     * Returns the checksum of this schema: of its content, and of the database
+     * and database user that it is used with. Two schemas with the same
+     * checksum share cells, so the same content on another database has
+     * another checksum.
      *
-     * @return MD5 checksum of this schema
+     * @return Checksum of this schema, or null if its content has none
      */
     public ByteString getChecksum() {
-        return md5Bytes;
+        return checksum;
     }
 
     /**

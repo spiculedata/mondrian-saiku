@@ -9,6 +9,7 @@
 */
 package mondrian.rolap;
 
+import mondrian.calcite.CalcitePlannerCache;
 import mondrian.olap.*;
 import mondrian.resource.MondrianResource;
 import mondrian.rolap.agg.*;
@@ -221,8 +222,7 @@ public class DefaultDataServicesProvider implements DataServicesProvider {
             return dataSource;
         } else {
             throw Util.newInternal(
-                "Connect string '" + connectInfo.toString()
-                + "' must contain either '" + RolapConnectionProperties.Jdbc
+                "Connect string must contain either '" + RolapConnectionProperties.Jdbc
                 + "' or '" + RolapConnectionProperties.DataSource + "'");
         }
     }
@@ -271,7 +271,13 @@ public class DefaultDataServicesProvider implements DataServicesProvider {
             if (buf.length() > 0) {
                 buf.append("; ");
             }
-            buf.append(key).append('=').append(value);
+            // This text goes into error messages.
+            final boolean secret =
+                key.toLowerCase().matches(".*(passw|pwd|secret|token|key).*");
+            buf.append(key).append('=').append(
+                secret
+                    ? "***"
+                    : CalcitePlannerCache.redact(value.toString()));
         }
     }
 

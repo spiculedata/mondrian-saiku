@@ -108,13 +108,21 @@ public class CacheControlTest extends FoodMartTestCase {
         String tag, String expected, String actual)
     {
         getDiffRepos().assertEquals(
-            tag, normaliseCacheState(expected), normaliseCacheState(actual));
+            tag,
+            normaliseCacheState(expected),
+            normaliseCacheState(actual),
+            new Util.Function1<String, String>() {
+                public String apply(String state) {
+                    return normaliseCacheState(state);
+                }
+            });
     }
 
     /**
      * Masks the parts of a printed cache state that say nothing about which
      * segments are in the cache: the segment ordinals, the segment id (a hash
-     * of everything else, so it changes whenever anything does) and the
+     * of everything else, so it changes whenever anything does), the schema
+     * checksum (which depends on the connection) and the
      * dialect's identifier quoting, which is backticks on MySQL and double
      * quotes on the database these tests actually run against.
      *
@@ -124,6 +132,7 @@ public class CacheControlTest extends FoodMartTestCase {
     private static String normaliseCacheState(String state) {
         return state
             .replaceAll("Segment #[0-9]+", "Segment ##")
+            .replaceAll("Checksum:\\[[0-9a-f]{8,}\\]", "Checksum:[##]")
             .replaceAll("ID:\\[[0-9a-f]{8,}\\]", "ID:[##]")
             .replace('`', '\"');
     }
