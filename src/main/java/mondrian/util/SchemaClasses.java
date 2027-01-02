@@ -86,11 +86,26 @@ public final class SchemaClasses {
      * own classes are always allowed, and an empty list allows every class.
      */
     static boolean isAllowed(String className, String list) {
-        if (list == null
+        return list == null
             || list.trim().isEmpty()
-            || className.startsWith("mondrian."))
-        {
-            return true;
+            || className.startsWith("mondrian.")
+            || matches(className, list);
+    }
+
+    /**
+     * Returns whether a query may read the value of a connection property or a
+     * Mondrian property.
+     */
+    public static boolean isReadable(String propertyName) {
+        return !propertyName.equalsIgnoreCase("Jdbc")
+            && matches(
+                propertyName,
+                MondrianProperties.instance().ReadableParameters.get());
+    }
+
+    private static boolean matches(String className, String list) {
+        if (list == null) {
+            return false;
         }
         for (String entry : list.split(",")) {
             entry = entry.trim();

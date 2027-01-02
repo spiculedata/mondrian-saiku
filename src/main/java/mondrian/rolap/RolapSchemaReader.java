@@ -10,6 +10,7 @@
 */
 package mondrian.rolap;
 
+import mondrian.util.SchemaClasses;
 import mondrian.calc.*;
 import mondrian.calc.impl.AbstractCalc;
 import mondrian.calc.impl.GenericCalc;
@@ -741,6 +742,10 @@ public class RolapSchemaReader
                         final String name =
                             SystemPropertyParameter.this.getName();
                         return System.getProperty(name);
+                    } else if (!SchemaClasses.isReadable(
+                            propertyDefinition.getPath()))
+                    {
+                        return "";
                     } else {
                         return propertyDefinition.stringValue();
                     }

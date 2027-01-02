@@ -1490,4 +1490,18 @@ directory of the catalog. Off by default.</p>
         <Type>boolean</Type>
         <Default>false</Default>
     </PropertyDefinition>
+    <PropertyDefinition>
+        <Name>ReadableParameters</Name>
+        <Path>mondrian.olap.readableParameters</Path>
+        <Description>
+<p>Comma-separated list of the connection properties (such as
+<code>Locale</code>) and Mondrian properties (such as
+<code>mondrian.result.limit</code>, or <code>mondrian.*</code> for all) whose
+value a query may read with the <code>ParamRef</code> function. Any other
+property reads as an empty string. The properties <code>Jdbc</code>,
+<code>JdbcPassword</code> and <code>CatalogContent</code> always do.</p>
+        </Description>
+        <Type>String</Type>
+        <Default>Locale</Default>
+    </PropertyDefinition>
 </PropertyDefinitions>

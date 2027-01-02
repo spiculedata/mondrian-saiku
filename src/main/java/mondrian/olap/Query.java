@@ -10,6 +10,7 @@
 */
 package mondrian.olap;
 
+import mondrian.util.SchemaClasses;
 import mondrian.calc.*;
 import mondrian.mdx.*;
 import mondrian.olap.fun.ParameterFunDef;
@@ -1716,7 +1717,10 @@ public class Query extends QueryPart {
 
             // Look for a parameter defined in this statement.
             if (Util.lookup(RolapConnectionProperties.class, name) != null) {
-                Object value = query.statement.getProperty(name);
+                Object value =
+                    SchemaClasses.isReadable(name)
+                        ? query.statement.getProperty(name)
+                        : "";
                 // TODO: Don't assume it's a string.
                 // TODO: Create expression which will get the value from the
                 //  statement at the time the query is executed.
