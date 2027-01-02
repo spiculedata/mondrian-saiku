@@ -22,7 +22,9 @@ real fact column against the validated value of a bounded query parameter
 ```
 
 The bound value is supplied per connection through the `session.<name>`
-connection property (the same channel dynamic roles use) and is type-coerced
+connection property (the same channel dynamic roles use). A predicate grant
+does not use the `defaultValue`: a connection without the property sees no
+rows, or gets an error. The value is type-coerced
 and allowed-set-checked before it can become a SQL literal — a string value is
 always rendered as a quoted literal, never executable SQL.
 
@@ -35,6 +37,15 @@ measure group's fact rows:
 |------|------------------|-----------|
 | Aggregate segment load | `CalcitePlannerAdapters.injectPredicateGrants` → `SegmentLoader` | EQ/IN filter on the real fact column, injected pre-aggregation at the Calcite chokepoint; segment cache identity includes the resolved value |
 | **Drill-through** | `RolapCell.getDrillThroughSQL` → `AggregationManager.getDrillThroughSql` → `DrillThroughQuerySpec.injectPredicateGrants` → `PredicateGrantSqlFilter` | Equivalent EQ/IN `WHERE` fragment ANDed onto the legacy drill-through SQL |
+| **Member lists** | `PredicateSecuredRole`, set by `RolapConnection.setRole` | If the key of a level is read from the secured fact table, the role sees only the members with a fact row that the grant allows. The list is read again after at most a minute |
+
+Members of a level on **any other table are not filtered**. A dimension table
+that holds rows of several tenants shows all of them to everyone; give each
+tenant a `<HierarchyGrant>` with `<MemberGrant>`s, or leave such data out.
+
+A grant holds for one measure group of one cube. If the role can reach the same
+fact table through another measure group, add a grant there too, or deny access
+to that cube. Mondrian logs a warning when it loads such a schema.
 
 Drill-through goes through a **separate legacy SQL path** that the Calcite
 segment-load injection never sees. Before #106's drill-through fix, a

@@ -661,8 +661,8 @@ public class RolapConnection extends ConnectionBase {
     public void setRole(Role role) {
         assert role != null;
 
-        this.role = role;
-        this.schemaReader = new RolapSchemaReader(role, schema);
+        this.role = PredicateSecuredRole.of(role, this);
+        this.schemaReader = new RolapSchemaReader(this.role, schema);
     }
 
     public Role getRole() {

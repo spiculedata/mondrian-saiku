@@ -5262,7 +5262,54 @@ public class RolapSchemaLoader {
             }
         }
         role.makeImmutable();
+        warnOfUnsecuredMeasureGroups(role);
         return new RolapSchema.ConstantRoleFactory(role);
+    }
+
+    /**
+     * A predicate grant holds for one measure group of one cube. Warns if the
+     * role can reach the same fact table through another.
+     */
+    private void warnOfUnsecuredMeasureGroups(RoleImpl role) {
+        if (!role.hasPredicateGrants()) {
+            return;
+        }
+        final Set<String> securedTables = new HashSet<String>();
+        for (boolean warn : new boolean[] {false, true}) {
+            for (Cube cube : schema.getCubes()) {
+                if (!(cube instanceof RolapCube)
+                    || role.getAccess(cube) == Access.NONE)
+                {
+                    continue;
+                }
+                for (RolapMeasureGroup measureGroup
+                    : ((RolapCube) cube).getMeasureGroups())
+                {
+                    final RolapSchema.PhysRelation fact =
+                        measureGroup.getFactRelation();
+                    if (!(fact instanceof RolapSchema.PhysTable)) {
+                        continue;
+                    }
+                    final String table = ((RolapSchema.PhysTable) fact).name;
+                    final boolean secured =
+                        !role.getPredicateGrants(
+                            predicateGrantKey(
+                                cube.getName(), measureGroup.getName()))
+                            .isEmpty();
+                    if (!warn) {
+                        if (secured) {
+                            securedTables.add(table);
+                        }
+                    } else if (!secured && securedTables.contains(table)) {
+                        LOGGER.warn(
+                            "A role has a <PredicateGrant> on fact table '"
+                            + table + "', but not in measure group '"
+                            + measureGroup.getName() + "' of cube '"
+                            + cube.getName() + "', where it sees all rows");
+                    }
+                }
+            }
+        }
     }
 
     /**

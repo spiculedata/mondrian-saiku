@@ -2022,9 +2022,26 @@ public final class CalcitePlannerAdapters {
             // falls back to the legacy SQL generator, which is exactly what
             // the Calcite path exists to avoid (a dialect legacy cannot
             // generate for would simply fail).
-            final boolean exclude =
-                ((MemberListCrossJoinArg) arg).isExclude();
-            List<RolapMember> members = arg.getMembers();
+            addMemberListFilter(
+                b, shape, arg.getMembers(),
+                ((MemberListCrossJoinArg) arg).isExclude());
+            return;
+        }
+        throw new UnsupportedTranslation(
+            "fromTupleRead: unsupported CrossJoinArg subclass "
+            + arg.getClass().getName());
+    }
+
+    /**
+     * Emit WHERE contribution for a list of members of one level.
+     */
+    private static void addMemberListFilter(
+        PlannerRequest.Builder b,
+        TargetShape shape,
+        List<RolapMember> members,
+        final boolean exclude)
+    {
+        {
             if (members == null || members.isEmpty()) {
                 if (exclude) {
                     // Excluding nothing excludes nothing — no restriction.
@@ -2158,11 +2175,7 @@ public final class CalcitePlannerAdapters {
                     }
                 }
             }
-            return;
         }
-        throw new UnsupportedTranslation(
-            "fromTupleRead: unsupported CrossJoinArg subclass "
-            + arg.getClass().getName());
     }
 
     /**
@@ -2239,6 +2252,7 @@ public final class CalcitePlannerAdapters {
         // also bleed across slicer sets that share a key.
         Set<Hierarchy> multiPositionSlicer =
             SqlConstraintUtils.multiPositionSlicerHierarchies(evaluator);
+        addRoleFilters(b, evaluator, factTable, joinedAliases);
         RolapMember[] members = evaluator.getNonAllMembers();
         for (RolapMember m : members) {
             if (m.isMeasure() || m.isAll() || m.isCalculated()) {
@@ -2343,6 +2357,54 @@ public final class CalcitePlannerAdapters {
                         + keyList.size());
                 }
             }
+        }
+    }
+
+    /**
+     * Restricts the read to the facts of the members that the role can see,
+     * where a member in the context has a limited total (rollup policy
+     * 'partial' or 'hidden'). Does what legacy
+     * {@code SqlConstraintUtils.addRoleAccessConstraints} does.
+     */
+    private static void addRoleFilters(
+        PlannerRequest.Builder b,
+        RolapEvaluator evaluator,
+        RolapStar.Table factTable,
+        Set<String> joinedAliases)
+    {
+        for (java.util.Map.Entry<mondrian.olap.Level, List<RolapMember>> entry
+            : SqlConstraintUtils.getRoleConstraintMembers(
+                evaluator.getSchemaReader(), evaluator.getMembers())
+                .entrySet())
+        {
+            List<RolapMember> visible = entry.getValue();
+            if (visible.isEmpty()) {
+                b.universalFalse(true);
+                continue;
+            }
+            TargetShape shape = shapeFor((RolapCubeLevel) entry.getKey());
+            for (RolapMember m : visible) {
+                if (m.getKeyAsList().size()
+                    != shape.attribute.getKeyList().size())
+                {
+                    throw new UnsupportedTranslation(
+                        "fromTupleRead: role member " + m
+                        + " does not have the whole key");
+                }
+            }
+            for (RolapSchema.PhysRelation rel : collectNecjRelations(shape)) {
+                RolapStar.Table relStar = findStarTable(factTable, rel);
+                if (relStar == null) {
+                    throw new UnsupportedTranslation(
+                        "fromTupleRead: role level " + entry.getKey()
+                        + " is not reachable from fact "
+                        + factTable.getAlias());
+                }
+                if (relStar != factTable) {
+                    ensureJoinedChain(b, factTable, relStar, joinedAliases);
+                }
+            }
+            addMemberListFilter(b, shape, visible, false);
         }
     }
 
@@ -4018,18 +4080,18 @@ public final class CalcitePlannerAdapters {
                 continue;
             }
             // Resolve the securing hierarchy exactly as applyBridgeMemberGrant.
-            mondrian.olap.Hierarchy restricted = null;
+            java.util.List<mondrian.olap.Hierarchy> restrictedList =
+                new java.util.ArrayList<>();
             boolean anyNone = false;
             for (mondrian.olap.Hierarchy h : bridgeDim.getHierarchies()) {
                 mondrian.olap.Access a = role.getAccess(h);
                 if (a == mondrian.olap.Access.NONE) {
                     anyNone = true;
                 } else if (a != mondrian.olap.Access.ALL) {
-                    restricted = h;
-                    break;
+                    restrictedList.add(h);
                 }
             }
-            if (restricted == null) {
+            if (restrictedList.isEmpty()) {
                 if (anyNone) {
                     // Entire bridge dimension hidden → SQL fails closed.
                     sb.append("|bmg:")
@@ -4047,16 +4109,19 @@ public final class CalcitePlannerAdapters {
                 .append(mg.getCube().getName()).append('.')
                 .append(mg.getName()).append(':')
                 .append(bridgeDim.getName()).append('=');
-            java.util.List<Object> visibleKeys = reader == null
-                ? null
-                : visibleBridgeKeyValues(restricted, role, reader);
-            if (visibleKeys == null || visibleKeys.isEmpty()) {
-                // null → unresolvable (SQL denies); empty → no visible members
-                // (SQL denies). Either way a distinct fail-closed marker.
-                sb.append("<deny>");
-                continue;
+            for (mondrian.olap.Hierarchy restricted : restrictedList) {
+                java.util.List<Object> visibleKeys = reader == null
+                    ? null
+                    : visibleBridgeKeyValues(restricted, role, reader);
+                if (visibleKeys == null || visibleKeys.isEmpty()) {
+                    // null → unresolvable (SQL denies); empty → no visible
+                    // members (SQL denies). Either way a distinct fail-closed
+                    // marker.
+                    sb.append("<deny>");
+                    continue;
+                }
+                sb.append(encodeVisibleKeySet(visibleKeys));
             }
-            sb.append(encodeVisibleKeySet(visibleKeys));
         }
     }
 
@@ -4094,7 +4159,7 @@ public final class CalcitePlannerAdapters {
         mondrian.calcite.QueryParameterContext paramContext)
     {
         if (paramContext == null
-            || !paramContext.isDeclared(grant.getParameter()))
+            || !paramContext.isSupplied(grant.getParameter()))
         {
             sb.append("<unbound>");
             return;
@@ -4103,11 +4168,16 @@ public final class CalcitePlannerAdapters {
             if (grant.getOperator()
                 == mondrian.olap.PredicateGrant.Operator.IN)
             {
-                sb.append(paramContext.resolveList(grant.getParameter()));
-            } else {
                 sb.append(
-                    String.valueOf(
-                        paramContext.resolve(grant.getParameter())));
+                    encodeVisibleKeySet(
+                        paramContext.resolveList(grant.getParameter())));
+            } else {
+                // Framed with its length: a value must not look like the
+                // start of the next grant.
+                sb.append(
+                    encodeVisibleKeySet(
+                        java.util.Collections.singletonList(
+                            paramContext.resolve(grant.getParameter()))));
             }
         } catch (RuntimeException ex) {
             // A validation failure here must NOT collide with a valid key;
@@ -4306,7 +4376,7 @@ public final class CalcitePlannerAdapters {
         // Fail closed: an undeclared parameter means we cannot bind a value,
         // so admit zero rows rather than leaving the fact unrestricted.
         if (paramContext == null
-            || !paramContext.isDeclared(grant.getParameter()))
+            || !paramContext.isSupplied(grant.getParameter()))
         {
             b.universalFalse(true);
             return;
@@ -4559,19 +4629,19 @@ public final class CalcitePlannerAdapters {
         // plus auto attribute hierarchies). Find the hierarchy whose access
         // the role restricts; if the role grants ALL to every hierarchy this
         // dimension is unsecured for this user → no constraint.
-        mondrian.olap.Hierarchy restricted = null;
+        java.util.List<mondrian.olap.Hierarchy> restrictedList =
+            new java.util.ArrayList<>();
         boolean anyNone = false;
         for (mondrian.olap.Hierarchy h : bridgeDim.getHierarchies()) {
             mondrian.olap.Access a = role.getAccess(h);
             if (a == mondrian.olap.Access.NONE) {
                 anyNone = true;
             } else if (a != mondrian.olap.Access.ALL) {
-                // CUSTOM (or otherwise partial) — the securing hierarchy.
-                restricted = h;
-                break;
+                // CUSTOM (or otherwise partial) — a securing hierarchy.
+                restrictedList.add(h);
             }
         }
-        if (restricted == null) {
+        if (restrictedList.isEmpty()) {
             if (anyNone) {
                 // The bridge dimension is entirely hidden → no fact row
                 // qualifies. Fail closed.
@@ -4600,19 +4670,35 @@ public final class CalcitePlannerAdapters {
             return;
         }
 
-        // Resolve the role-visible member-key values on the key level of the
-        // securing hierarchy.
-        java.util.List<Object> visibleKeys =
-            visibleBridgeKeyValues(restricted, role, reader);
-        if (visibleKeys == null) {
-            // Could not resolve the visible set → deny.
-            b.universalFalse(true);
-            return;
-        }
-        if (visibleKeys.isEmpty()) {
-            // The role can see no bridge members → no fact row qualifies.
-            b.universalFalse(true);
-            return;
+        // Resolve the role-visible member-key values on the lowest level of
+        // each securing hierarchy, and the column that they are keys of.
+        java.util.List<PlannerRequest.Filter> visibleFilters =
+            new java.util.ArrayList<>();
+        java.util.List<RolapStar.Table> visibleTables =
+            new java.util.ArrayList<>();
+        for (mondrian.olap.Hierarchy restricted : restrictedList) {
+            java.util.List<Object> visibleKeys =
+                visibleBridgeKeyValues(restricted, role, reader);
+            RolapStar.Column column =
+                lowestLevelKey(mg, bridgeDim, restricted);
+            if (visibleKeys == null
+                || visibleKeys.isEmpty()
+                || column == null)
+            {
+                // Could not resolve the visible set, or the role can see no
+                // bridge members → deny.
+                b.universalFalse(true);
+                return;
+            }
+            visibleTables.add(column.getTable());
+            visibleFilters.add(
+                new PlannerRequest.Filter(
+                    new PlannerRequest.Column(
+                        column.getTable().getAlias(),
+                        ((RolapSchema.PhysRealColumn) column.getExpression())
+                            .name),
+                    PlannerRequest.Operator.IN,
+                    visibleKeys));
         }
 
         // Ensure the bridge→dimension chain is joined so the key column is in
@@ -4671,12 +4757,49 @@ public final class CalcitePlannerAdapters {
 
         // The IN-list constraint on the bridge dimension key — only bridge
         // rows linking to a visible member contribute to the fan-out.
-        PlannerRequest.Column filterCol = new PlannerRequest.Column(
-            keyTable.getAlias(),
-            ((RolapSchema.PhysRealColumn) keyCol).name);
-        b.addFilter(
-            new PlannerRequest.Filter(
-                filterCol, PlannerRequest.Operator.IN, visibleKeys));
+        for (RolapStar.Table table : visibleTables) {
+            if (table != factTable
+                && !joinedAliases.contains(table.getAlias()))
+            {
+                ensureJoinedChain(b, factTable, table, joinedAliases);
+            }
+        }
+        for (PlannerRequest.Filter filter : visibleFilters) {
+            b.addFilter(filter);
+        }
+    }
+
+    /**
+     * Returns the column that the members of the lowest level of a hierarchy
+     * are keyed by, or null if that is not one real column of the star.
+     */
+    private static RolapStar.Column lowestLevelKey(
+        RolapMeasureGroup mg,
+        RolapCubeDimension dimension,
+        mondrian.olap.Hierarchy hierarchy)
+    {
+        java.util.List<? extends mondrian.olap.Level> levels =
+            hierarchy.getLevelList();
+        if (levels.isEmpty()
+            || !(levels.get(levels.size() - 1) instanceof RolapCubeLevel))
+        {
+            return null;
+        }
+        RolapAttribute attribute =
+            ((RolapCubeLevel) levels.get(levels.size() - 1)).getAttribute();
+        if (attribute == null
+            || attribute.getKeyList().size() != 1
+            || !(attribute.getKeyList().get(0)
+                instanceof RolapSchema.PhysRealColumn))
+        {
+            return null;
+        }
+        RolapStar.Column column =
+            mg.getRolapStarColumn(dimension, attribute.getKeyList().get(0));
+        return column != null
+            && column.getExpression() instanceof RolapSchema.PhysRealColumn
+            ? column
+            : null;
     }
 
     /**

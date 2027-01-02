@@ -245,6 +245,10 @@ class RestrictedMemberReader extends DelegatingMemberReader {
         return filteredMembers;
     }
 
+    public int getLevelMemberCount(RolapCubeLevel level) {
+        return getMembersInLevel(level).size();
+    }
+
     public RolapMember getDefaultMember() {
         RolapMember defaultMember = getHierarchy().getDefaultMember();
         if (defaultMember != null) {

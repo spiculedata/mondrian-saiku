@@ -117,6 +117,10 @@ public class SqlContextConstraint
             return false;
         }
 
+        if (SqlConstraintUtils.exceedsRoleConstraintLimit(context)) {
+            return false;
+        }
+
         // may return more rows than requested?
         if (!strict) {
             return true;
@@ -324,8 +328,12 @@ public class SqlContextConstraint
             SqlConstraintUtils.getRoleConstraintMembers(
                 this.getEvaluator().getSchemaReader(),
                 this.getEvaluator().getMembers());
-        for (List<RolapMember> list : roleMembers.values()) {
-            cacheKey.addAll(list);
+        for (Map.Entry<Level, List<RolapMember>> entry
+            : roleMembers.entrySet())
+        {
+            // The level too: an empty list is not the same as no restriction.
+            cacheKey.add(entry.getKey());
+            cacheKey.addAll(entry.getValue());
         }
 
         // For virtual cubes, context constraint should be evaluated in the

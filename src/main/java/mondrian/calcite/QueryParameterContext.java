@@ -52,8 +52,16 @@ public final class QueryParameterContext {
          *  predicate grant can split a comma-separated multi-value parameter
          *  and re-validate each token through the same {@code def} sandbox. */
         final String raw;
-        Resolved(RolapQueryParameterDef def, Object value, String raw) {
+        /** Whether the connection gave the value, rather than the default. */
+        final boolean supplied;
+        Resolved(
+            RolapQueryParameterDef def,
+            Object value,
+            String raw,
+            boolean supplied)
+        {
             this.def = def;
+            this.supplied = supplied;
             this.value = value;
             this.raw = raw;
         }
@@ -101,7 +109,7 @@ public final class QueryParameterContext {
                     + "' has no session value and no default; supply a "
                     + "session." + name + " connection property.");
             }
-            out.put(name, new Resolved(def, value, rawForList));
+            out.put(name, new Resolved(def, value, rawForList, raw != null));
         }
         return new QueryParameterContext(Collections.unmodifiableMap(out));
     }
@@ -181,6 +189,15 @@ public final class QueryParameterContext {
 
     public boolean isDeclared(String name) {
         return resolved.containsKey(name);
+    }
+
+    /**
+     * Returns whether the connection gave a value for this parameter. Row
+     * security needs this: a default says nothing about who the user is.
+     */
+    public boolean isSupplied(String name) {
+        final Resolved r = resolved.get(name);
+        return r != null && r.supplied;
     }
 
     public boolean isEmpty() {
